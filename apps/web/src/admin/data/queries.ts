@@ -7,6 +7,9 @@ import {
   loadCatalog,
   loadHistory,
   pendingIncome,
+  recentReports,
+  reportsForChild,
+  reportsForLesson,
   usageFor,
   type Catalog,
   type Registration,
@@ -32,7 +35,8 @@ export const keys = {
   finance: (...parts: (string | number)[]) => ['finance', ...parts] as const,
   waitlist: ['waitlist'] as const,
   notes: ['notes'] as const,
-  admins: ['admins'] as const
+  admins: ['admins'] as const,
+  reports: (...parts: string[]) => ['reports', ...parts] as const
 }
 
 export function useCatalog() {
@@ -103,6 +107,30 @@ export function useChildLessons(id: string | undefined) {
   return useQuery({ queryKey: keys.childLessons(id ?? ''), queryFn: () => childLessons(id!), enabled: Boolean(id) })
 }
 
+/** One lesson's reports, keyed by child. */
+export function useLessonReports(eventId: string | undefined, enabled = true) {
+  return useQuery({ queryKey: keys.reports('lesson', eventId ?? ''), queryFn: () => reportsForLesson(eventId!), enabled: enabled && Boolean(eventId) })
+}
+
+/** Every report on one child, the latest lesson first. */
+export function useChildReports(id: string | undefined) {
+  return useQuery({ queryKey: keys.reports('child', id ?? ''), queryFn: () => reportsForChild(id!), enabled: Boolean(id) })
+}
+
+/** Reports on the lessons of the last seven days (today included), for the admin's Today page. */
+export function useRecentReports(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports('recent'),
+    queryFn: () => {
+      const since = new Date()
+      since.setHours(0, 0, 0, 0)
+      since.setDate(since.getDate() - 6)
+      return recentReports(since)
+    },
+    enabled
+  })
+}
+
 export function useChildEntries(id: string | undefined) {
   return useQuery({ queryKey: keys.childEntries(id ?? ''), queryFn: () => childIncomeEntries(id!), enabled: Boolean(id) })
 }
@@ -127,7 +155,10 @@ export function useRefresh() {
         void client.invalidateQueries({ queryKey: ['lessons'] })
         void client.invalidateQueries({ queryKey: ['usage'] })
         void client.invalidateQueries({ queryKey: ['child-lessons'] })
+        // A child taken out of a lesson takes their report with them
+        void client.invalidateQueries({ queryKey: ['reports'] })
       },
+      reports: () => client.invalidateQueries({ queryKey: ['reports'] }),
       attendance: (registrationId?: string) => {
         void client.invalidateQueries({ queryKey: ['usage'] })
         void client.invalidateQueries({ queryKey: keys.unmarked })

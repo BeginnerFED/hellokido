@@ -28,13 +28,14 @@ import { ChildLessons } from './ChildLessons'
 import { MessageHistory, SendMessageSheet } from './ChildMessages'
 import { ChildPayments } from './ChildPayments'
 import { isFree, isPaymentDue, needsRenewal } from './rules'
+import { ChildReportsCard } from '../reports/ChildReportsCard'
 
 const BACK = '/children'
 
 /**
  * A child's own page. The head says who they are and holds what can be done; under it the package,
- * the lessons and the payments, and beside them the parent, the note and the messages. In one
- * column (a phone) the parent comes right after the package.
+ * the lessons and the payments, and beside them the parent, the note, the messages and the reports.
+ * In one column (a phone) the parent comes right after the package, and the reports close the page.
  */
 export function ChildPage({ registration }: { registration: Registration }) {
   const i18n = useI18n()
@@ -156,6 +157,8 @@ export function ChildPage({ registration }: { registration: Registration }) {
                 <MessageHistory registration={registration} level={2} />
               </div>
             )}
+            {/* The reports close the side column, and the page in one column, for staff and admins alike */}
+            <ChildReportsCard key={`reports-${registration.id}`} registration={registration} className="order-7" />
           </div>
         </div>
       </div>

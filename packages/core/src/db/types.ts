@@ -45,7 +45,33 @@ export type Database = {
                     "changed_at"?: string,"changed_by"?: string | null,"id"?: never,"new_row"?: Json | null,"old_row"?: Json | null,"operation"?: string,"row_id"?: string | null,"table_name"?: string
                   }
                   Relationships: [
-                    
+
+                  ]
+                },"child_reports": {
+                  Row: {
+                    "author_email": string,"author_id": string | null,"created_at": string,"event_id": string,"id": string,"mood": string,"note": string | null,"registration_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_email"?: string,"author_id"?: string | null,"created_at"?: string,"event_id": string,"id"?: string,"mood": string,"note"?: string | null,"registration_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "mood"?: string,"note"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "child_reports_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "child_reports_registration_id_fkey"
+      columns: ["registration_id"]
+isOneToOne: false
+      referencedRelation: "registrations"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"event_participants": {
                   Row: {

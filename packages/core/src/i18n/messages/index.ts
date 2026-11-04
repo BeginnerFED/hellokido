@@ -11,6 +11,7 @@ import { notes } from './notes'
 import { settings } from './settings'
 import { mobile } from './mobile'
 import { messages } from './messages'
+import { reports } from './reports'
 
 // Every message group carries its Turkish, English and Ukrainian text side by side.
-export const groups = { common, shell, labels, login, children, finance, today, calendar, waitlist, notes, settings, mobile, messages }
+export const groups = { common, shell, labels, login, children, finance, today, calendar, waitlist, notes, settings, mobile, messages, reports }

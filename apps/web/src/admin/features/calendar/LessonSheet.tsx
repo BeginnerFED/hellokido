@@ -35,6 +35,7 @@ import { LessonShape, SeatDots, typeClass } from '../../ui/signature'
 import { cx } from '../../ui/cx'
 import type { FormState } from '../children/ExtendForm'
 import { StatusChip, StatusMenu } from '../lessons/StatusMenu'
+import { ReportProgress, ReportTiles, useLessonReportsState } from '../reports/LessonReports'
 import { ChildPicker } from './ChildPicker'
 import { LESSON_HOURS, LESSON_MINUTE_STEPS, nextCopyDate } from './model'
 
@@ -92,7 +93,7 @@ export function LessonSheet({ isOpen, onOpenChange, params }: { isOpen: boolean;
           <LoadError message={t.calendar.lesson.loadFailed} retryLabel={t.common.retry} onRetry={() => void detail.refetch()} />
         )
       ) : readOnly ? (
-        detail.data && <LessonView detail={detail.data} onDone={() => onOpenChange(false)} />
+        detail.data && <LessonView detail={detail.data} onDone={() => onOpenChange(false)} onStateChange={setState} />
       ) : (
         <LessonForm
           detail={detail.data}
@@ -115,10 +116,11 @@ const describe = (child: { student_age?: string | null; parent_name?: string | n
 const sameMinute = (a: Date, b: Date) => Math.floor(a.getTime() / 60_000) === Math.floor(b.getTime() / 60_000)
 
 /**
- * A lesson for staff, who look and change nothing: its type and age group on the type's felt, then
- * the children with their attendance as plain chips.
+ * A lesson for staff, who change nothing but the reports: its type and age group on the type's felt,
+ * then the children with their attendance as plain chips. Once the lesson has started, each child who
+ * came gets a report line.
  */
-function LessonView({ detail, onDone }: { detail: LessonDetail; onDone: () => void }) {
+function LessonView({ detail, onDone, onStateChange }: { detail: LessonDetail; onDone: () => void; onStateChange: (state: FormState) => void }) {
   const { t } = useI18n()
   const labels = useLabels()
   const { lesson } = detail
@@ -129,6 +131,26 @@ function LessonView({ detail, onDone }: { detail: LessonDetail; onDone: () => vo
     .map((seat) => ({ id: seat.registration_id, name: seat.child.student_name, detail: describe(seat.child), isActive: seat.child.is_active === true, status: seat.status }))
     .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
   const holders = rows.filter((row) => holdsSeat(row.status)).length
+  const reports = useLessonReportsState(
+    lesson,
+    rows.map((row) => ({ id: row.id, name: row.name, status: row.status, isSeat: true }))
+  )
+  const withReports = reports.takes && rows.length > 0
+  useEffect(() => onStateChange({ dirty: reports.dirty, busy: false }), [reports.dirty, onStateChange])
+
+  const childRow = (row: Row) => (
+    <>
+      <Avatar name={row.name} size="sm" />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[0.9375rem] font-medium">{row.name}</span>
+          {!row.isActive && <Mark tone="neutral">{t.today.archived}</Mark>}
+        </p>
+        {row.detail && <p className="truncate text-[0.8125rem] text-ink-3">{row.detail}</p>}
+      </div>
+      <StatusChip status={row.status} overdue={dayPassed && row.status === 'scheduled'} overdueLabel={t.calendar.lesson.notMarked} />
+    </>
+  )
 
   return (
     <div className="flex flex-col gap-6 pt-1">
@@ -141,37 +163,37 @@ function LessonView({ detail, onDone }: { detail: LessonDetail; onDone: () => vo
       </div>
 
       <section aria-labelledby="lesson-children" className="flex flex-col gap-2.5">
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex min-h-6 items-center justify-between gap-3">
           <h3 id="lesson-children" className={fieldLabelClass}>
             {t.calendar.lesson.children}
           </h3>
-          {rows.length > 0 && (
-            <span className="text-[0.84375rem] font-medium text-ink-3">
-              {holders}/{SEATS_SHOWN}
-            </span>
-          )}
-        </div>
-        <div className="on-felt rounded-[1.25rem] bg-felt">
-          {rows.length === 0 ? (
-            <p className="px-4 py-3.5 text-sm text-ink-2">{t.calendar.lesson.noChildren}</p>
+          {withReports && reports.total > 0 ? (
+            <ReportProgress state={reports} />
           ) : (
-            <ul>
-              {rows.map((row) => (
-                <li key={row.id} className="flex items-center gap-3 border-t border-line px-3.5 py-2.5 first:border-t-0">
-                  <Avatar name={row.name} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-[0.9375rem] font-medium">{row.name}</span>
-                      {!row.isActive && <Mark tone="neutral">{t.today.archived}</Mark>}
-                    </p>
-                    {row.detail && <p className="truncate text-[0.8125rem] text-ink-3">{row.detail}</p>}
-                  </div>
-                  <StatusChip status={row.status} overdue={dayPassed && row.status === 'scheduled'} overdueLabel={t.calendar.lesson.notMarked} />
-                </li>
-              ))}
-            </ul>
+            rows.length > 0 && (
+              <span className="text-[0.84375rem] font-medium text-ink-3">
+                {holders}/{SEATS_SHOWN}
+              </span>
+            )
           )}
         </div>
+        {withReports ? (
+          <ReportTiles rows={rows} state={reports} renderRow={childRow} />
+        ) : (
+          <div className="on-felt rounded-[1.25rem] bg-felt">
+            {rows.length === 0 ? (
+              <p className="px-4 py-3.5 text-sm text-ink-2">{t.calendar.lesson.noChildren}</p>
+            ) : (
+              <ul>
+                {rows.map((row) => (
+                  <li key={row.id} className="flex items-center gap-3 border-t border-line px-3.5 py-2.5 first:border-t-0">
+                    {childRow(row)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </section>
 
       <SheetFooter>
@@ -246,6 +268,9 @@ function LessonForm({
   const [copyMode, setCopyMode] = useState(false)
   const [copyDay, setCopyDay] = useState<Date | null>(opened.copyDay)
   const [confirmNames, setConfirmNames] = useState<string[] | null>(null)
+  // Children taken out who have a report in this lesson: the report goes with their seat, so it is said first
+  const [reportNames, setReportNames] = useState<string[] | null>(null)
+  const [reportsAccepted, setReportsAccepted] = useState(false)
   const [timeTaken, setTimeTaken] = useState(false)
   const [busy, setBusy] = useState(false)
   const [askDelete, setAskDelete] = useState(false)
@@ -276,11 +301,21 @@ function LessonForm({
     description.trim() !== opened.description.trim()
   const dirty = fieldsChanged || rowsChanged || copyMode
 
-  useEffect(() => onStateChange({ dirty, busy: busy || deleting }), [dirty, busy, deleting, onStateChange])
+  // Reports are written for the children saved in the lesson, and are saved on their own (not with the form)
+  const reports = useLessonReportsState(
+    lesson,
+    rows.map((row) => ({ id: row.id, name: row.name, status: row.status, isSeat: opened.snapshot.has(row.id) })),
+    editing && !copyMode
+  )
+  const withReports = reports.takes && rows.length > 0
+
+  useEffect(() => onStateChange({ dirty: dirty || reports.dirty, busy: busy || deleting }), [dirty, reports.dirty, busy, deleting, onStateChange])
   useEffect(() => onCopyMode(copyMode), [copyMode, onCopyMode])
 
   const toggleChild = (child: Registration, on: boolean) => {
     setConfirmNames(null)
+    setReportNames(null)
+    setReportsAccepted(false)
     setRows((list) => {
       if (!on) return list.filter((row) => row.id !== child.id)
       if (list.some((row) => row.id === child.id)) return list
@@ -310,8 +345,13 @@ function LessonForm({
     toast({ tone: 'error', title: fallback })
   }
 
-  const save = async (confirmed = false) => {
-    if (!valid || busy) return
+  const save = async (confirmed = false, reportsOk = reportsAccepted) => {
+    // A report being written is saved or dropped in its own editor first
+    if (!valid || busy || reports.dirty) return
+    if (lesson && !copyMode && !reportsOk) {
+      const names = opened.rows.filter((row) => reports.reports.has(row.id) && !rows.some((kept) => kept.id === row.id)).map((row) => row.name)
+      if (names.length > 0) return setReportNames(names)
+    }
     setBusy(true)
     setTimeTaken(false)
     try {
@@ -376,6 +416,8 @@ function LessonForm({
 
   const removeRow = (id: string) => {
     setConfirmNames(null)
+    setReportNames(null)
+    setReportsAccepted(false)
     setRows((list) => list.filter((item) => item.id !== id))
   }
   const seatsHeld = copyMode ? going.length : holders
@@ -384,9 +426,12 @@ function LessonForm({
   const addChild = (
     <AriaButton
       onPress={() => setPicking(true)}
+      // The child picker takes the tiles' place, and an unsaved report with them
+      isDisabled={reports.dirty}
       className={cx(
         'inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[0.90625rem] font-medium text-accent-ink outline-none',
-        'shadow-[inset_0_0_0_1.5px_var(--line-strong)] transition-colors duration-150 data-hovered:bg-hover data-focus-visible:ring-2 data-focus-visible:ring-focus'
+        'shadow-[inset_0_0_0_1.5px_var(--line-strong)] transition-colors duration-150 data-hovered:bg-hover data-focus-visible:ring-2 data-focus-visible:ring-focus',
+        'data-disabled:cursor-not-allowed data-disabled:opacity-45'
       )}
     >
       <PlusIcon aria-hidden weight="bold" className="size-4" />
@@ -394,16 +439,53 @@ function LessonForm({
     </AriaButton>
   )
 
+  // One child of an existing lesson: who, their attendance, and taking them out
+  const formRow = (row: Row) => (
+    <>
+      <Avatar name={row.name} size="sm" />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[0.9375rem] font-medium">{row.name}</span>
+          {!row.isActive && <Mark tone="neutral">{t.today.archived}</Mark>}
+        </p>
+        {row.detail && <p className="truncate text-[0.8125rem] text-ink-3">{row.detail}</p>}
+      </div>
+      {editing && !copyMode && (
+        <StatusMenu
+          status={row.status}
+          options={STATUSES}
+          onChange={(status) => setRows((list) => list.map((item) => (item.id === row.id ? { ...item, status } : item)))}
+          label={fmt(t.children.detail.lessonStatus, { name: row.name })}
+          overdue={dayPassed && !copyMode && row.status === 'scheduled'}
+          overdueLabel={t.calendar.lesson.notMarked}
+        />
+      )}
+      <IconButton
+        size="sm"
+        label={fmt(t.calendar.lesson.remove, { name: row.name })}
+        onPress={() => removeRow(row.id)}
+        isDisabled={reports.dirty}
+        className="shrink-0"
+      >
+        <XIcon aria-hidden className="size-4" />
+      </IconButton>
+    </>
+  )
+
   const childrenPart = (
     <section aria-labelledby="lesson-children" className="flex flex-col gap-2.5">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex min-h-6 items-center justify-between gap-3">
         <h3 id="lesson-children" className={fieldLabelClass}>
           {t.calendar.lesson.children}
         </h3>
-        {rows.length > 0 && (
-          <span className="text-[0.84375rem] font-medium text-ink-3">
-            {holders}/{SEATS_SHOWN}
-          </span>
+        {withReports && !picking && reports.total > 0 ? (
+          <ReportProgress state={reports} />
+        ) : (
+          rows.length > 0 && (
+            <span className="text-[0.84375rem] font-medium text-ink-3">
+              {holders}/{SEATS_SHOWN}
+            </span>
+          )
         )}
       </div>
       {unmarked > 0 && <Notice tone="action">{plural(t.calendar.lesson.unmarkedHint, unmarked)}</Notice>}
@@ -412,6 +494,9 @@ function LessonForm({
       {copyMode && rows.some((row) => !row.isActive) && <Notice>{t.calendar.lesson.copyArchived}</Notice>}
       {picking ? (
         <ChildPicker selected={selected} onToggle={toggleChild} onDone={() => setPicking(false)} />
+      ) : withReports ? (
+        // A lesson that has started: a tile per child, with the attendance on top and the report under it
+        <ReportTiles rows={rows} state={reports} renderRow={formRow} after={<div className="pt-1">{addChild}</div>} />
       ) : editing ? (
         // An existing lesson: a row per child with their attendance, in a felt well
         <div className="on-felt rounded-[1.25rem] bg-felt">
@@ -419,34 +504,11 @@ function LessonForm({
             <p className="px-4 pt-3.5 text-sm text-ink-2">{t.calendar.lesson.noChildren}</p>
           ) : (
             <ul>
-              {rows.map((row) => {
-                const overdue = dayPassed && !copyMode && row.status === 'scheduled'
-                return (
-                  <li key={row.id} className="flex items-center gap-3 border-t border-line py-2.5 pr-2 pl-3.5 first:border-t-0">
-                    <Avatar name={row.name} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex min-w-0 items-center gap-2">
-                        <span className="truncate text-[0.9375rem] font-medium">{row.name}</span>
-                        {!row.isActive && <Mark tone="neutral">{t.today.archived}</Mark>}
-                      </p>
-                      {row.detail && <p className="truncate text-[0.8125rem] text-ink-3">{row.detail}</p>}
-                    </div>
-                    {editing && !copyMode && (
-                      <StatusMenu
-                        status={row.status}
-                        options={STATUSES}
-                        onChange={(status) => setRows((list) => list.map((item) => (item.id === row.id ? { ...item, status } : item)))}
-                        label={fmt(t.children.detail.lessonStatus, { name: row.name })}
-                        overdue={overdue}
-                        overdueLabel={t.calendar.lesson.notMarked}
-                      />
-                    )}
-                    <IconButton size="sm" label={fmt(t.calendar.lesson.remove, { name: row.name })} onPress={() => removeRow(row.id)} className="shrink-0">
-                      <XIcon aria-hidden className="size-4" />
-                    </IconButton>
-                  </li>
-                )
-              })}
+              {rows.map((row) => (
+                <li key={row.id} className="flex items-center gap-3 border-t border-line py-2.5 pr-2 pl-3.5 first:border-t-0">
+                  {formRow(row)}
+                </li>
+              ))}
             </ul>
           )}
           <div className={cx('px-3 pb-3', rows.length === 0 ? 'pt-3' : 'border-t border-line pt-3')}>{addChild}</div>
@@ -480,7 +542,30 @@ function LessonForm({
             <Button size="sm" variant="secondary" onPress={() => setConfirmNames(null)} isDisabled={busy}>
               {t.common.cancel}
             </Button>
-            <Button size="sm" variant="danger" onPress={() => void save(true)} isPending={busy}>
+            <Button size="sm" variant="danger" onPress={() => void save(true)} isPending={busy} isDisabled={reports.dirty}>
+              {t.calendar.lesson.removeAnyway}
+            </Button>
+          </div>
+        </div>
+      )}
+      {reportNames && (
+        <div role="alert" className="rounded-control bg-negative-wash px-3.5 py-3 text-[0.84375rem] text-negative-ink">
+          <p className="text-pretty">{fmt(t.reports.removeChild, { names: reportNames.join(', ') })}</p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onPress={() => setReportNames(null)} isDisabled={busy}>
+              {t.common.cancel}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onPress={() => {
+                setReportNames(null)
+                setReportsAccepted(true)
+                void save(false, true)
+              }}
+              isPending={busy}
+              isDisabled={reports.dirty}
+            >
               {t.calendar.lesson.removeAnyway}
             </Button>
           </div>
@@ -612,9 +697,13 @@ function LessonForm({
       <FormRule />
       <Switch
         isSelected={copyMode}
+        // Copying hides the reports, and an unsaved one with them
+        isDisabled={reports.dirty}
         onChange={(on) => {
           setCopyMode(on)
           setConfirmNames(null)
+          setReportNames(null)
+          setReportsAccepted(false)
         }}
       >
         {t.calendar.lesson.copyToggle}
@@ -660,7 +749,7 @@ function LessonForm({
         >
           <Button
             variant="primary"
-            isDisabled={!valid || Boolean(confirmNames) || unchanged}
+            isDisabled={!valid || Boolean(confirmNames) || Boolean(reportNames) || unchanged || reports.dirty}
             isPending={busy}
             onPress={() => void save()}
             className="max-md:flex-1"

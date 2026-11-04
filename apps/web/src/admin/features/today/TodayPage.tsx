@@ -11,11 +11,12 @@ import { Page } from '../../ui/Page'
 import { DayRibbon, HeroCard } from './board'
 import { useWaiting } from './data'
 import { PackagesCard, TomorrowCard, WaitingCard, type PackagesTab } from './sections'
+import { RecentReportsCard } from '../reports/RecentReportsCard'
 
 /**
  * The working day as a felt board: the day's lessons on a time strip, the lesson of the moment
  * with attendance in one tap, the jobs waiting for the admin (attendance, tomorrow's reminders), and
- * beside them payments due and packages to renew.
+ * beside them payments due, packages to renew and, at the foot of that column, the latest reports.
  */
 export default function TodayPage() {
   const i18n = useI18n()
@@ -116,7 +117,7 @@ export default function TodayPage() {
     >
       <div className="flex flex-col gap-[1.125rem]">
         <DayRibbon lessons={todays} now={now} heroId={hero?.id} onSelect={setChosenId} isPending={lessons.isPending} />
-        {/* Phones read it in order: the lesson, what waits, tomorrow, then payments and packages */}
+        {/* Phones read it in order: the lesson, what waits, tomorrow, payments and packages, then the reports */}
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
           <div className="min-w-0 max-lg:order-1 lg:col-start-1 lg:row-start-1">
             <HeroCard
@@ -130,10 +131,11 @@ export default function TodayPage() {
               onRetry={() => void lessons.refetch()}
             />
           </div>
-          {/* The right column stacks its two cards; on a phone they part to let tomorrow in between */}
+          {/* The right column stacks its cards; on a phone they part to let tomorrow in between */}
           <div className="flex min-w-0 flex-col gap-5 max-lg:contents lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <WaitingCard waiting={waiting} saving={saving} onMarkToday={(seat, status) => void mark(seat, status)} className="max-lg:order-2" />
             <PackagesCard waiting={waiting} tab={packagesTab} onTab={setPackagesTab} className="max-lg:order-4" />
+            <RecentReportsCard className="max-lg:order-5" />
           </div>
           <TomorrowCard
             lessons={tomorrows}
