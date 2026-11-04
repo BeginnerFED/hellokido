@@ -67,15 +67,35 @@ export async function deleteNote(id: string) {
 // ---------------------------------------------------------------------------------------------
 // Panel access
 
-export type Admin = { user_id: string; email: string; created_at: string; is_self: boolean }
+/** admin: the whole panel. staff: children, lessons and the calendar without money, read only. */
+export type PanelRole = 'admin' | 'staff'
+
+export type Admin = { user_id: string; email: string; created_at: string; is_self: boolean; role: PanelRole }
 
 export async function listAdmins(): Promise<Admin[]> {
-  return (unwrap(await db.rpc('list_admins')) ?? []) as Admin[]
+  const rows = (unwrap(await db.rpc('list_admins')) ?? []) as (Omit<Admin, 'role'> & { role?: string | null })[]
+  // Before the roles existed every account was an admin
+  return rows.map((row) => ({ ...row, role: row.role === 'staff' ? 'staff' : 'admin' }))
 }
 
-/** 'user_not_found' when nobody signed up with that email. */
-export async function grantAdmin(email: string) {
-  return unwrap(await db.rpc('grant_admin', { p_email: email.trim() }))
+/**
+ * Gives an account access, or changes its role when it has access already. Without a role a new
+ * account becomes staff and an existing one keeps its role. 'user_not_found' when nobody signed up
+ * with that email; 'cannot_change_self' for one's own admin rights.
+ */
+export async function grantAdmin(email: string, role?: PanelRole) {
+  return unwrap(await db.rpc('grant_admin', role ? { p_email: email.trim(), p_role: role } : { p_email: email.trim() }))
+}
+
+/**
+ * The signed-in account's role; null without access. Before the staff_access migration the
+ * database only knew admins, so a missing my_role asks is_admin instead.
+ */
+export async function myRole(): Promise<PanelRole | null> {
+  const result = await db.rpc('my_role')
+  if (!result.error) return result.data === 'admin' || result.data === 'staff' ? result.data : null
+  if ((result.error as { code?: string }).code !== 'PGRST202') throw result.error
+  return unwrap(await db.rpc('is_admin')) === true ? 'admin' : null
 }
 
 /** 'cannot_revoke_self' for one's own account. */

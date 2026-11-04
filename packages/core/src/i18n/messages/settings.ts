@@ -92,8 +92,18 @@ const tr = {
     emailInvalid: 'Geçerli bir e-posta adresi yaz.',
     grant: 'Erişim ver',
     granted: '{email} artık panele girebilir',
+    changed: '{email} artık {role}',
     userNotFound: 'Bu e-postayla bir hesap yok. Hesap önce Supabase panelinde açılmalı (Authentication › Users).',
-    grantFailed: 'Erişim verilemedi.'
+    grantFailed: 'Erişim verilemedi.',
+    role: 'Yetki',
+    roles: { admin: 'Yönetici', staff: 'Çalışan' },
+    /** The same names inside a sentence ("… artık çalışan"). */
+    rolesInText: { admin: 'yönetici', staff: 'çalışan' },
+    roleHints: {
+      admin: 'Her şeyi görür ve değiştirir: ödemeler, gelir gider, ayarlar.',
+      staff: 'Çocukları, dersleri ve takvimi görür. Ödemeleri ve parayı görmez, bir şey değiştiremez.'
+    },
+    cannotChangeSelf: 'Kendi yönetici yetkini kaldıramazsın.'
   },
   about: {
     title: 'Uygulama',
@@ -193,8 +203,17 @@ const en: Widen<typeof tr> = {
     emailInvalid: 'Enter a valid email address.',
     grant: 'Give access',
     granted: '{email} can now enter the panel',
+    changed: '{email} is now {role}',
     userNotFound: 'There is no account with this email. Create it first in the Supabase dashboard (Authentication › Users).',
-    grantFailed: 'Access could not be given.'
+    grantFailed: 'Access could not be given.',
+    role: 'Role',
+    roles: { admin: 'Admin', staff: 'Staff' },
+    rolesInText: { admin: 'an admin', staff: 'staff' },
+    roleHints: {
+      admin: 'Sees and changes everything: payments, income and expenses, settings.',
+      staff: 'Sees the children, lessons and calendar. Never sees payments or money, and cannot change anything.'
+    },
+    cannotChangeSelf: 'You cannot take away your own admin rights.'
   },
   about: {
     title: 'App',
@@ -294,8 +313,17 @@ const uk: Widen<typeof tr> = {
     emailInvalid: 'Вкажіть правильну адресу email.',
     grant: 'Надати доступ',
     granted: '{email} тепер може входити до панелі',
+    changed: '{email} тепер {role}',
     userNotFound: 'Облікового запису з цим email немає. Спершу створіть його в панелі Supabase (Authentication › Users).',
-    grantFailed: 'Не вдалося надати доступ.'
+    grantFailed: 'Не вдалося надати доступ.',
+    role: 'Роль',
+    roles: { admin: 'Адміністратор', staff: 'Працівник' },
+    rolesInText: { admin: 'адміністратор', staff: 'працівник' },
+    roleHints: {
+      admin: 'Бачить і змінює все: оплати, доходи й витрати, налаштування.',
+      staff: 'Бачить дітей, заняття й календар. Не бачить оплат і грошей та нічого не змінює.'
+    },
+    cannotChangeSelf: 'Не можна забрати власні права адміністратора.'
   },
   about: {
     title: 'Застосунок',

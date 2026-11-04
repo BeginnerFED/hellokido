@@ -8,10 +8,10 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "npm run dev --workspace @hellokido/web",
+    "build": "npm run build --workspace @hellokido/web",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "npm run preview --workspace @hellokido/web"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.15",

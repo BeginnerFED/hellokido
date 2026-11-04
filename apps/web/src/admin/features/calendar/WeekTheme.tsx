@@ -5,6 +5,7 @@ import { saveThemes } from '@hellokido/core/api'
 import { useRefresh } from '../../data/queries'
 import { useI18n } from '../../providers/I18n'
 import { useToast } from '../../providers/Toasts'
+import { useActions } from '../../shell/Actions'
 import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/Field'
 import { cx } from '../../ui/cx'
@@ -15,6 +16,7 @@ const MAX_LENGTH = 80
 /**
  * The theme of one week, edited where it is shown. Enter saves, Esc puts the old text back; an
  * emptied theme is removed. Themes stand apart from lessons: copying a week never copies them.
+ * Staff read it only.
  */
 export function WeekTheme({
   week,
@@ -33,6 +35,7 @@ export function WeekTheme({
   const { t, fmt, date } = useI18n()
   const toast = useToast()
   const refresh = useRefresh()
+  const { readOnly } = useActions()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
@@ -92,6 +95,18 @@ export function WeekTheme({
     )
   }
 
+  if (variant === 'cell' && readOnly) {
+    return (
+      <p className={cx('px-2 py-1.5 text-[0.8125rem] leading-snug', className)}>
+        {isLoading ? (
+          <span aria-hidden className="block h-3 w-16 animate-shimmer rounded-full bg-track" />
+        ) : (
+          <span className={cx('line-clamp-4', current ? 'font-medium text-ink' : 'text-ink-3')}>{current || t.calendar.theme.none}</span>
+        )}
+      </p>
+    )
+  }
+
   if (variant === 'cell') {
     return (
       <AriaButton
@@ -127,16 +142,18 @@ export function WeekTheme({
       ) : (
         <span className={cx('min-w-0', current ? 'font-medium text-ink' : 'text-ink-3')}>{current || t.calendar.theme.none}</span>
       )}
-      <Button
-        size="sm"
-        variant="ghost"
-        onPress={open}
-        isDisabled={isLoading}
-        className="-ml-1 px-2.5"
-        icon={current ? <PencilSimpleIcon aria-hidden className="size-3.5" /> : <PlusIcon aria-hidden weight="bold" className="size-3.5" />}
-      >
-        {current ? t.calendar.theme.edit : t.calendar.theme.add}
-      </Button>
+      {!readOnly && (
+        <Button
+          size="sm"
+          variant="ghost"
+          onPress={open}
+          isDisabled={isLoading}
+          className="-ml-1 px-2.5"
+          icon={current ? <PencilSimpleIcon aria-hidden className="size-3.5" /> : <PlusIcon aria-hidden weight="bold" className="size-3.5" />}
+        >
+          {current ? t.calendar.theme.edit : t.calendar.theme.add}
+        </Button>
+      )}
     </div>
   )
 }

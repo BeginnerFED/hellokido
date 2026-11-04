@@ -3,8 +3,24 @@ import { useNavigate } from 'react-router'
 import { useAuth } from '../providers/Auth'
 import { useI18n } from '../providers/I18n'
 import { useToast } from '../providers/Toasts'
-import { Logo } from '../ui/Bits'
+import { LoadError, Logo } from '../ui/Bits'
 import { Button } from '../ui/Button'
+
+/** Whether the account may enter could not be asked (no connection): try again rather than guess. */
+export function AccessFailed() {
+  const { t } = useI18n()
+  const { retryAccess } = useAuth()
+  return (
+    <main className="grid min-h-dvh place-items-center bg-page px-4 py-12 text-ink">
+      <div className="w-full max-w-[25rem]">
+        <Logo className="mx-auto w-[9.5rem]" />
+        <section className="on-felt mt-8 rounded-panel bg-felt px-5 py-7 sm:px-7">
+          <LoadError message={t.common.loadFailed} retryLabel={t.common.retry} onRetry={retryAccess} />
+        </section>
+      </div>
+    </main>
+  )
+}
 
 export function NoAccess() {
   const { t, fmt } = useI18n()

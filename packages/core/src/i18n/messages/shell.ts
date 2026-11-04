@@ -32,6 +32,9 @@ const tr = {
   palette: {
     open: 'Ara ya da bir işe git',
     placeholder: 'Çocuk, veli, telefon ya da bir iş yaz…',
+    /** Staff have no tasks to jump to. */
+    staffOpen: 'Ara',
+    staffPlaceholder: 'Çocuk, veli ya da telefon yaz…',
     pages: 'Sayfalar',
     actions: 'İşler',
     people: 'Çocuklar',
@@ -95,6 +98,8 @@ const en: Widen<typeof tr> = {
   palette: {
     open: 'Search or jump to a task',
     placeholder: 'Type a child, parent, phone or a task…',
+    staffOpen: 'Search',
+    staffPlaceholder: 'Type a child, parent or phone…',
     pages: 'Pages',
     actions: 'Tasks',
     people: 'Children',
@@ -158,6 +163,8 @@ const uk: Widen<typeof tr> = {
   palette: {
     open: 'Пошук або перехід до дії',
     placeholder: 'Введіть дитину, батьків, телефон або дію…',
+    staffOpen: 'Пошук',
+    staffPlaceholder: 'Введіть дитину, батьків або телефон…',
     pages: 'Сторінки',
     actions: 'Дії',
     people: 'Діти',

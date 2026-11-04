@@ -22,6 +22,7 @@ import { holdsSeat, isRecordedAttendance } from '@hellokido/core/rules/attendanc
 import { useLabels, useRefresh } from '../../data/queries'
 import { useI18n } from '../../providers/I18n'
 import { useToast } from '../../providers/Toasts'
+import { useActions } from '../../shell/Actions'
 import { Avatar, LoadError, Mark, Skeleton } from '../../ui/Bits'
 import { Button, IconButton } from '../../ui/Button'
 import { Select, Switch, type Option } from '../../ui/Choice'
@@ -33,7 +34,7 @@ import { Sheet, SheetActions, SheetFooter, useCloseSheet } from '../../ui/Sheet'
 import { LessonShape, SeatDots, typeClass } from '../../ui/signature'
 import { cx } from '../../ui/cx'
 import type { FormState } from '../children/ExtendForm'
-import { StatusMenu } from '../lessons/StatusMenu'
+import { StatusChip, StatusMenu } from '../lessons/StatusMenu'
 import { ChildPicker } from './ChildPicker'
 import { LESSON_HOURS, LESSON_MINUTE_STEPS, nextCopyDate } from './model'
 
@@ -46,6 +47,7 @@ const TYPES: LessonType[] = ['ingilizce', 'duyusal', 'ozel']
 
 export function LessonSheet({ isOpen, onOpenChange, params }: { isOpen: boolean; onOpenChange: (open: boolean) => void; params: LessonParams }) {
   const { t, fmt, date } = useI18n()
+  const { readOnly } = useActions()
   const [state, setState] = useState(IDLE)
   const [copying, setCopying] = useState(false)
   const lessonId = params.lessonId
@@ -89,6 +91,8 @@ export function LessonSheet({ isOpen, onOpenChange, params }: { isOpen: boolean;
         ) : (
           <LoadError message={t.calendar.lesson.loadFailed} retryLabel={t.common.retry} onRetry={() => void detail.refetch()} />
         )
+      ) : readOnly ? (
+        detail.data && <LessonView detail={detail.data} onDone={() => onOpenChange(false)} />
       ) : (
         <LessonForm
           detail={detail.data}
@@ -109,6 +113,77 @@ const describe = (child: { student_age?: string | null; parent_name?: string | n
   [child.student_age, child.parent_name].filter(Boolean).join(' · ')
 
 const sameMinute = (a: Date, b: Date) => Math.floor(a.getTime() / 60_000) === Math.floor(b.getTime() / 60_000)
+
+/**
+ * A lesson for staff, who look and change nothing: its type and age group on the type's felt, then
+ * the children with their attendance as plain chips.
+ */
+function LessonView({ detail, onDone }: { detail: LessonDetail; onDone: () => void }) {
+  const { t } = useI18n()
+  const labels = useLabels()
+  const { lesson } = detail
+  const type = lesson.event_type
+  const name = type === 'ozel' && lesson.custom_description ? lesson.custom_description : labels.lessonType(type)
+  const dayPassed = new Date(lesson.event_date) < startOfDay(new Date())
+  const rows = detail.seats
+    .map((seat) => ({ id: seat.registration_id, name: seat.child.student_name, detail: describe(seat.child), isActive: seat.child.is_active === true, status: seat.status }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+  const holders = rows.filter((row) => holdsSeat(row.status)).length
+
+  return (
+    <div className="flex flex-col gap-6 pt-1">
+      <div className={cx(typeClass(type), 'flex items-center gap-3 rounded-[1.125rem] bg-(--t-felt) px-4 py-3.5 text-(--t-ink)')}>
+        <LessonShape type={type} size="md" />
+        <div className="min-w-0">
+          <p className="truncate text-[1.0625rem] leading-6 font-semibold">{name}</p>
+          <p className="text-[0.875rem] leading-5">{labels.ageGroup(lesson.age_group)}</p>
+        </div>
+      </div>
+
+      <section aria-labelledby="lesson-children" className="flex flex-col gap-2.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 id="lesson-children" className={fieldLabelClass}>
+            {t.calendar.lesson.children}
+          </h3>
+          {rows.length > 0 && (
+            <span className="text-[0.84375rem] font-medium text-ink-3">
+              {holders}/{SEATS_SHOWN}
+            </span>
+          )}
+        </div>
+        <div className="on-felt rounded-[1.25rem] bg-felt">
+          {rows.length === 0 ? (
+            <p className="px-4 py-3.5 text-sm text-ink-2">{t.calendar.lesson.noChildren}</p>
+          ) : (
+            <ul>
+              {rows.map((row) => (
+                <li key={row.id} className="flex items-center gap-3 border-t border-line px-3.5 py-2.5 first:border-t-0">
+                  <Avatar name={row.name} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-[0.9375rem] font-medium">{row.name}</span>
+                      {!row.isActive && <Mark tone="neutral">{t.today.archived}</Mark>}
+                    </p>
+                    {row.detail && <p className="truncate text-[0.8125rem] text-ink-3">{row.detail}</p>}
+                  </div>
+                  <StatusChip status={row.status} overdue={dayPassed && row.status === 'scheduled'} overdueLabel={t.calendar.lesson.notMarked} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      <SheetFooter>
+        <SheetActions>
+          <Button variant="secondary" onPress={onDone} className="max-md:flex-1">
+            {t.common.close}
+          </Button>
+        </SheetActions>
+      </SheetFooter>
+    </div>
+  )
+}
 
 function LessonForm({
   detail,

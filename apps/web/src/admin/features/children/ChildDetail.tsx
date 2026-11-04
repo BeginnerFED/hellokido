@@ -40,7 +40,7 @@ export function ChildPage({ registration }: { registration: Registration }) {
   const i18n = useI18n()
   const { t, fmt } = i18n
   const labels = useLabels()
-  const { startTask } = useActions()
+  const { startTask, readOnly } = useActions()
   const active = registration.is_active === true
   const activeUsage = useActiveUsage()
   // Archived children are not in the batch of active ones
@@ -52,7 +52,7 @@ export function ChildPage({ registration }: { registration: Registration }) {
 
   const status = !active ? (
     <Mark tone="neutral">{t.children.views.archived}</Mark>
-  ) : isPaymentDue(registration) ? (
+  ) : !readOnly && isPaymentDue(registration) ? (
     <Mark tone="action">{t.children.pendingPayment}</Mark>
   ) : null
   const about = [registration.student_age?.trim(), labels.packageName(registration.package_type)].filter(Boolean).join(' · ')
@@ -70,8 +70,8 @@ export function ChildPage({ registration }: { registration: Registration }) {
   )
 
   // Long labels (Ukrainian) put the buttons on rows of their own; archiving stays with "edit". A fee
-  // is one of the choices behind "Ödeme al", so there is no menu for it
-  const toolbar = active ? (
+  // is one of the choices behind "Ödeme al", so there is no menu for it. Staff have none of them
+  const toolbar = readOnly ? undefined : active ? (
     <>
       <Button
         variant="primary"
@@ -122,7 +122,7 @@ export function ChildPage({ registration }: { registration: Registration }) {
       action={false}
       width="wide"
     >
-      {!active && <p className="mb-4 text-[0.9375rem] text-ink-2 text-pretty">{t.children.detail.archivedNote}</p>}
+      {!active && !readOnly && <p className="mb-4 text-[0.9375rem] text-ink-2 text-pretty">{t.children.detail.archivedNote}</p>}
       <div className="@container">
         {/* Two columns once there is room; in one, the column wrappers step aside so the parent can follow the package */}
         <div className="flex flex-col gap-4 @3xl:grid @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @3xl:items-start @3xl:gap-[1.125rem]">
@@ -137,27 +137,36 @@ export function ChildPage({ registration }: { registration: Registration }) {
             <div className="order-3 flex min-w-0 flex-col">
               <ChildLessons key={`lessons-${registration.id}`} registration={registration} level={2} />
             </div>
-            <div className="order-4 flex min-w-0 flex-col">
-              <ChildPayments key={`payments-${registration.id}`} registration={registration} level={2} />
-            </div>
+            {/* Staff see no payments, no notes (they often hold payment details) and no messages */}
+            {!readOnly && (
+              <div className="order-4 flex min-w-0 flex-col">
+                <ChildPayments key={`payments-${registration.id}`} registration={registration} level={2} />
+              </div>
+            )}
           </div>
           <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-[1.125rem]">
             <ParentCard registration={registration} className="order-2" />
-            {notes && (
+            {notes && !readOnly && (
               <Card title={t.children.detail.notesTitle} className="order-5">
                 <p className="px-4 pb-[1.125rem] text-[0.9375rem] whitespace-pre-line text-ink-2 text-pretty sm:px-[1.375rem]">{registration.notes}</p>
               </Card>
             )}
-            <div className="order-6 flex min-w-0 flex-col">
-              <MessageHistory registration={registration} level={2} />
-            </div>
+            {!readOnly && (
+              <div className="order-6 flex min-w-0 flex-col">
+                <MessageHistory registration={registration} level={2} />
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      <ArchiveDialog registration={registration} isOpen={dialog === 'archive'} onOpenChange={(open) => setDialog(open ? 'archive' : null)} />
-      <ActivateDialog registration={registration} isOpen={dialog === 'activate'} onOpenChange={(open) => setDialog(open ? 'activate' : null)} />
-      <SendMessageSheet registration={registration} usage={usage} isOpen={dialog === 'message'} onOpenChange={(open) => setDialog(open ? 'message' : null)} />
+      {!readOnly && (
+        <>
+          <ArchiveDialog registration={registration} isOpen={dialog === 'archive'} onOpenChange={(open) => setDialog(open ? 'archive' : null)} />
+          <ActivateDialog registration={registration} isOpen={dialog === 'activate'} onOpenChange={(open) => setDialog(open ? 'activate' : null)} />
+          <SendMessageSheet registration={registration} usage={usage} isOpen={dialog === 'message'} onOpenChange={(open) => setDialog(open ? 'message' : null)} />
+        </>
+      )}
     </Page>
   )
 }
@@ -265,14 +274,15 @@ function PackageCard({
   const i18n = useI18n()
   const { t, fmt, plural } = i18n
   const labels = useLabels()
-  const { startTask } = useActions()
+  const { startTask, readOnly } = useActions()
   const free = isFree(registration)
   const active = registration.is_active === true
-  const pending = !free && registration.payment_status === 'beklemede'
+  // Staff get no next step here: no payment to collect, no renewal
+  const pending = !readOnly && !free && registration.payment_status === 'beklemede'
   const tone = remainingTone(usage)
   const low = tone === 'out' || tone === 'low'
   // The lessons left say when a package runs out; its period's last day does not
-  const renewable = !pending && needsRenewal(registration, usage)
+  const renewable = !readOnly && !pending && needsRenewal(registration, usage)
   const left = Math.max(usage?.remaining ?? 0, 0)
 
   const legend = usage
@@ -289,7 +299,7 @@ function PackageCard({
   const extras = usage
     ? [
         usage.carried > 0 && plural(t.children.detail.carried, usage.carried),
-        usage.earlierPaymentLessons > 0 && fmt(t.children.detail.earlier, { total: usage.packageTotal ?? 0 }),
+        !readOnly && usage.earlierPaymentLessons > 0 && fmt(t.children.detail.earlier, { total: usage.packageTotal ?? 0 }),
         usage.extra > 0 && plural(t.children.detail.extra, usage.extra)
       ].filter(Boolean)
     : []
@@ -338,6 +348,7 @@ function PackageCard({
         </>
       )}
 
+      {/* Staff see it too: it says why the lessons left can still change */}
       {usage && usage.unmarkedPast > 0 && (
         <div className="mt-4">
           <ActLine>{plural(t.children.detail.unmarked, usage.unmarkedPast)}</ActLine>

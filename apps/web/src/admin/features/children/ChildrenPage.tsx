@@ -40,7 +40,7 @@ export default function ChildrenPage() {
   const { id } = useParams()
   const { t, plural } = useI18n()
   const labels = useLabels()
-  const { startTask } = useActions()
+  const { startTask, readOnly } = useActions()
   const registrations = useRegistrations()
   const activeUsage = useActiveUsage()
   const usage = activeUsage.data
@@ -73,9 +73,11 @@ export default function ChildrenPage() {
   }, [inPackage, view, filter, usage])
 
   // Filters are toggles: none on shows every child, so there is no "all" chip. No count before the
-  // list has loaded: a 0 there would say "nobody" while it is not known yet
+  // list has loaded: a 0 there would say "nobody" while it is not known yet. Staff never see payments
   const filterOptions: Option<Filter>[] = [
-    { id: 'pending', label: t.children.filters.pending, badge: rows ? inPackage.filter((row) => TESTS.pending(row, usage)).length : undefined },
+    ...(readOnly
+      ? []
+      : [{ id: 'pending' as const, label: t.children.filters.pending, badge: rows ? inPackage.filter((row) => TESTS.pending(row, usage)).length : undefined }]),
     { id: 'low', label: t.children.filters.low, badge: rows && usage ? inPackage.filter((row) => TESTS.low(row, usage)).length : undefined }
   ]
 
@@ -129,11 +131,13 @@ export default function ChildrenPage() {
   const empty = !rows ? null : rows.length === 0 ? (
     <EmptyState
       title={t.children.empty.none}
-      body={t.children.empty.noneBody}
+      body={readOnly ? undefined : t.children.empty.noneBody}
       action={
-        <Button variant="primary" icon={<PlusIcon aria-hidden weight="bold" className="size-4" />} onPress={() => startTask('registration')}>
-          {t.children.newRegistration}
-        </Button>
+        !readOnly && (
+          <Button variant="primary" icon={<PlusIcon aria-hidden weight="bold" className="size-4" />} onPress={() => startTask('registration')}>
+            {t.children.newRegistration}
+          </Button>
+        )
       }
     />
   ) : view === 'archived' && inView.length === 0 ? (
@@ -205,6 +209,7 @@ export default function ChildrenPage() {
                   row={row}
                   own={usage?.[row.id]}
                   usageFailed={usageFailed}
+                  readOnly={readOnly}
                   onOpen={() => {
                     listScroll.current = window.scrollY
                   }}
@@ -230,8 +235,18 @@ type CardActions = { onOpen: () => void; onPay: () => void; onArchive: () => voi
  * lessons left over a bar of its lessons, the parent, and at the foot "Ödeme al" and "Arşivle"
  * ("Arşivden çıkar" in the archive). Cards in a row share its height, so the feet line up. The
  * whole card opens the child: its link lies over the card and the buttons sit above the link.
+ * Staff see neither the payment nor the buttons: the parent closes their card.
  */
-function ChildCard({ row, own, usageFailed, onOpen, onPay, onArchive, onActivate }: { row: Registration; own: Usage | undefined; usageFailed: boolean } & CardActions) {
+function ChildCard({
+  row,
+  own,
+  usageFailed,
+  readOnly,
+  onOpen,
+  onPay,
+  onArchive,
+  onActivate
+}: { row: Registration; own: Usage | undefined; usageFailed: boolean; readOnly: boolean } & CardActions) {
   const i18n = useI18n()
   const { t } = i18n
   const labels = useLabels()
@@ -256,7 +271,7 @@ function ChildCard({ row, own, usageFailed, onOpen, onPay, onArchive, onActivate
           <span className="block truncate text-[1.0625rem] leading-[1.375rem] font-semibold">{row.student_name}</span>
           {age && <span className="block truncate text-[0.84375rem] leading-[1.125rem] text-ink-3">{age}</span>}
         </span>
-        {active && <PaymentMark free={free} due={isPaymentDue(row)} />}
+        {active && !readOnly && <PaymentMark free={free} due={isPaymentDue(row)} />}
       </span>
 
       <span className="flex flex-col px-[1.375rem] pt-4 pb-[1.125rem]">
@@ -270,29 +285,31 @@ function ChildCard({ row, own, usageFailed, onOpen, onPay, onArchive, onActivate
       </span>
 
       <div className="mt-auto border-t border-line">
-        <span className="flex items-center gap-3 px-[1.375rem] py-3 text-[0.84375rem] leading-[1.125rem] text-ink-3">
+        <span className={cx('flex items-center gap-3 px-[1.375rem] text-[0.84375rem] leading-[1.125rem] text-ink-3', readOnly ? 'py-3.5' : 'py-3')}>
           <span className="min-w-0 flex-1 truncate">
             <ParentName template={t.children.phone.parentOf} name={row.parent_name} />
           </span>
           <span className="shrink-0 tabular">{displayPhone(row.parent_phone)}</span>
         </span>
         {/* The gap between the buttons still opens the child */}
-        <div className="pointer-events-none relative flex gap-2 px-[1.125rem] pb-[1.125rem]">
-          {active ? (
-            <>
-              <Button size="sm" variant="quiet" className="pointer-events-auto flex-1" icon={<HandCoinsIcon aria-hidden className="size-4" />} onPress={onPay}>
-                {actions.payShort}
+        {!readOnly && (
+          <div className="pointer-events-none relative flex gap-2 px-[1.125rem] pb-[1.125rem]">
+            {active ? (
+              <>
+                <Button size="sm" variant="quiet" className="pointer-events-auto flex-1" icon={<HandCoinsIcon aria-hidden className="size-4" />} onPress={onPay}>
+                  {actions.payShort}
+                </Button>
+                <Button size="sm" variant="danger-tint" className="pointer-events-auto flex-1" icon={<ArchiveIcon aria-hidden className="size-4" />} onPress={onArchive}>
+                  {actions.archiveShort}
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="quiet" className="pointer-events-auto flex-1" icon={<ArrowUUpLeftIcon aria-hidden className="size-4" />} onPress={onActivate}>
+                {actions.activateShort}
               </Button>
-              <Button size="sm" variant="danger-tint" className="pointer-events-auto flex-1" icon={<ArchiveIcon aria-hidden className="size-4" />} onPress={onArchive}>
-                {actions.archiveShort}
-              </Button>
-            </>
-          ) : (
-            <Button size="sm" variant="quiet" className="pointer-events-auto flex-1" icon={<ArrowUUpLeftIcon aria-hidden className="size-4" />} onPress={onActivate}>
-              {actions.activateShort}
-            </Button>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </article>
   )

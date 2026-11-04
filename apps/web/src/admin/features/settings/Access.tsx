@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { grantAdmin, listAdmins, revokeAdmin, type Admin } from '@hellokido/core/api'
+import { grantAdmin, listAdmins, revokeAdmin, type Admin, type PanelRole } from '@hellokido/core/api'
 import { keys, useRefresh } from '../../data/queries'
 import { useI18n } from '../../providers/I18n'
 import { useToast } from '../../providers/Toasts'
 import { initialsOf, LoadError, Mark } from '../../ui/Bits'
 import { Button } from '../../ui/Button'
+import { RadioList } from '../../ui/Choice'
 import { cx } from '../../ui/cx'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { TextField } from '../../ui/Field'
@@ -19,8 +20,9 @@ const initialsOfEmail = (email: string) => initialsOf((email.split('@')[0] ?? ''
 const failedWith = (error: unknown, code: string) => String((error as Error)?.message).includes(code)
 
 /**
- * Who may enter the panel. Accounts themselves are made in the Supabase dashboard; here an
- * existing account gets access or loses it.
+ * Who may enter the panel, and as what: an admin sees and changes everything, staff see the children,
+ * the lessons and the calendar only, without money. Accounts themselves are made in the Supabase
+ * dashboard; here an existing account gets access, a new role (the same form again) or loses it.
  */
 export function Access() {
   const { t, fmt } = useI18n()
@@ -28,6 +30,8 @@ export function Access() {
   const refresh = useRefresh()
   const admins = useQuery({ queryKey: keys.admins, queryFn: listAdmins })
   const [email, setEmail] = useState('')
+  // The narrower role first: giving too little is put right in a moment, giving too much is not
+  const [role, setRole] = useState<PanelRole>('staff')
   const [error, setError] = useState<string | undefined>()
   const [granting, setGranting] = useState(false)
   const [removing, setRemoving] = useState<Admin | null>(null)
@@ -42,15 +46,19 @@ export function Access() {
       setError(copy.emailInvalid)
       return
     }
+    const listed = admins.data?.some((admin) => admin.email.toLowerCase() === value.toLowerCase())
     setGranting(true)
     setError(undefined)
     try {
-      await grantAdmin(value)
-      toast({ tone: 'success', title: fmt(copy.granted, { email: value }) })
+      await grantAdmin(value, role)
+      toast({
+        tone: 'success',
+        title: listed ? fmt(copy.changed, { email: value, role: copy.rolesInText[role] }) : fmt(copy.granted, { email: value })
+      })
       setEmail('')
     } catch (failure) {
       if (failedWith(failure, 'user_not_found')) setError(copy.userNotFound)
-      else toast({ tone: 'error', title: copy.grantFailed })
+      else toast({ tone: 'error', title: failedWith(failure, 'cannot_change_self') ? copy.cannotChangeSelf : copy.grantFailed })
     } finally {
       setGranting(false)
       void refresh.admins()
@@ -87,7 +95,10 @@ export function Access() {
               <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-piece text-[0.8125rem] font-semibold text-ink-2">
                 {initialsOfEmail(admin.email)}
               </span>
-              <span className="min-w-0 flex-1 truncate text-[0.96875rem] font-medium text-ink">{admin.email}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[0.96875rem] font-medium text-ink">{admin.email}</span>
+                <span className="block text-[0.8125rem] text-ink-3">{copy.roles[admin.role]}</span>
+              </span>
               {admin.is_self ? (
                 <Mark tone="neutral">{copy.you}</Mark>
               ) : (
@@ -120,6 +131,17 @@ export function Access() {
           autoComplete="off"
           validationBehavior="aria"
           errorMessage={error}
+          className="w-full max-w-[28rem]"
+        />
+        <RadioList<PanelRole>
+          label={copy.role}
+          value={role}
+          onChange={setRole}
+          isDisabled={granting}
+          options={[
+            { id: 'staff', label: copy.roles.staff, description: copy.roleHints.staff },
+            { id: 'admin', label: copy.roles.admin, description: copy.roleHints.admin }
+          ]}
           className="w-full max-w-[28rem]"
         />
         <Button type="submit" variant="secondary" isDisabled={!email.trim()} isPending={granting}>

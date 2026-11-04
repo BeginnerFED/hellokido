@@ -62,7 +62,8 @@ function useSheetOpen() {
  * as it runs; hovering shows who is in it. Time that is over is hatched, and a pink line marks the
  * time now. Lessons still to come can be dragged to another day or time; an empty spot adds a lesson
  * there and stays marked while the new lesson's sheet is open. Lessons that already happened, or
- * have attendance, stay where they are.
+ * have attendance, stay where they are. Without `onCreate` and `onMove` (staff) the board is only
+ * looked at: lessons open, nothing is added or moved.
  */
 export function WeekBoard({
   start,
@@ -77,8 +78,8 @@ export function WeekBoard({
   lessons: Lesson[]
   now: Date
   onOpen: (lesson: Lesson) => void
-  onCreate: (start: Date) => void
-  onMove: (lesson: Lesson, start: Date) => void
+  onCreate?: (start: Date) => void
+  onMove?: (lesson: Lesson, start: Date) => void
   onOpenDay: (day: Date) => void
 }) {
   const { t, fmt, plural, date } = useI18n()
@@ -150,7 +151,7 @@ export function WeekBoard({
   }
 
   const pointerDown = (event: PointerEvent<HTMLElement>, lesson: Lesson, day: number) => {
-    if (event.button !== 0 || event.pointerType !== 'mouse' || isLocked(lesson, now)) return
+    if (!onMove || event.button !== 0 || event.pointerType !== 'mouse' || isLocked(lesson, now)) return
     const begins = minutesOfDay(new Date(lesson.event_date))
     const pointer = (event.clientY - gridRef.current!.getBoundingClientRect().top - TOP_PX) / PER_MINUTE + first
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -178,7 +179,7 @@ export function WeekBoard({
     if (isSameDay(days[done.day], from) && done.minutes === minutesOfDay(from)) return
     const problem = dropProblem(done.lesson, done.day, done.minutes)
     if (problem) return toast({ tone: 'error', title: problem })
-    onMove(done.lesson, atMinutes(days[done.day], done.minutes))
+    onMove?.(done.lesson, atMinutes(days[done.day], done.minutes))
   }
 
   const trackHover = (event: PointerEvent<HTMLElement>, day: number) => {
@@ -188,6 +189,7 @@ export function WeekBoard({
   }
 
   const createAt = (event: MouseEvent<HTMLElement>, dayIndex: number) => {
+    if (!onCreate) return
     const minutes = minutesAt(event.clientY, 0, 'floor')
     sheetSeen.current = false
     setPending({ day: dayIndex, minutes })
@@ -274,14 +276,16 @@ export function WeekBoard({
               </div>
 
               {/* The empty board: a click adds a lesson at that quarter hour */}
-              <div
-                aria-hidden
-                className="absolute inset-0 cursor-cell rounded-[1.125rem]"
-                onPointerMove={(event) => trackHover(event, dayIndex)}
-                onPointerLeave={() => setHover(null)}
-                onClick={(event) => createAt(event, dayIndex)}
-              />
-              {hover?.day === dayIndex && !drag && !(pending && sheetOpen) && (
+              {onCreate && (
+                <div
+                  aria-hidden
+                  className="absolute inset-0 cursor-cell rounded-[1.125rem]"
+                  onPointerMove={(event) => trackHover(event, dayIndex)}
+                  onPointerLeave={() => setHover(null)}
+                  onClick={(event) => createAt(event, dayIndex)}
+                />
+              )}
+              {onCreate && hover?.day === dayIndex && !drag && !(pending && sheetOpen) && (
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-x-1 flex items-start gap-1.5 rounded-tablet border-[1.5px] border-dashed border-sky px-2.5 py-2 text-sm font-medium text-sky-ink tabular"
@@ -343,7 +347,7 @@ export function WeekBoard({
                     aria-label={[`${time} ${name}`, age, fmt(t.today.seats, { count: taken, capacity: SEATS_SHOWN }), running ? t.calendar.now : '', unmarked ? plural(t.calendar.unmarked, unmarked) : '']
                       .filter(Boolean)
                       .join(', ')}
-                    title={locked && !past ? t.calendar.locked : undefined}
+                    title={onMove && locked && !past ? t.calendar.locked : undefined}
                     onPointerDown={(event) => pointerDown(event, lesson, dayIndex)}
                     onPointerMove={pointerMove}
                     onPointerUp={pointerUp}
@@ -355,7 +359,7 @@ export function WeekBoard({
                       'transition-[box-shadow,opacity] duration-150 focus-visible:z-20 focus-visible:h-auto focus-visible:min-h-(--h) focus-visible:ring-2 focus-visible:ring-focus',
                       running && 'ring-2 ring-(--t-mid) ring-inset',
                       !drag && 'hover:z-20 hover:h-auto hover:min-h-(--h) hover:shadow-lift',
-                      locked ? 'cursor-pointer' : 'cursor-grab',
+                      locked || !onMove ? 'cursor-pointer' : 'cursor-grab',
                       isDragged && 'opacity-40'
                     )}
                     style={style}

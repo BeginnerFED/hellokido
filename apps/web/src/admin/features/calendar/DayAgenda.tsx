@@ -99,7 +99,8 @@ export function DayAgenda({
   now: Date
   isPending: boolean
   onOpen: (lesson: Lesson) => void
-  onCreate: (day: Date) => void
+  /** Missing for staff, who add no lessons. */
+  onCreate?: (day: Date) => void
 }) {
   const { t, plural, date } = useI18n()
   const list = useMemo(() => byDay(lessons).get(dayKey(day)) ?? [], [lessons, day])
@@ -124,9 +125,11 @@ export function DayAgenda({
             icon={<CalendarBlankIcon aria-hidden className="size-8" />}
             title={t.calendar.noLessonsDay}
             action={
-              <Button size="sm" variant="secondary" onPress={() => onCreate(day)} icon={<PlusIcon aria-hidden weight="bold" className="size-3.5" />}>
-                {t.calendar.addLessonDay}
-              </Button>
+              onCreate && (
+                <Button size="sm" variant="secondary" onPress={() => onCreate(day)} icon={<PlusIcon aria-hidden weight="bold" className="size-3.5" />}>
+                  {t.calendar.addLessonDay}
+                </Button>
+              )
             }
           />
         </div>
@@ -137,9 +140,11 @@ export function DayAgenda({
               <AgendaCard key={lesson.id} lesson={lesson} now={now} onOpen={() => onOpen(lesson)} />
             ))}
           </ul>
-          <Button size="sm" variant="quiet" onPress={() => onCreate(day)} icon={<PlusIcon aria-hidden weight="bold" className="size-3.5" />} className="self-start">
-            {t.calendar.addLessonDay}
-          </Button>
+          {onCreate && (
+            <Button size="sm" variant="quiet" onPress={() => onCreate(day)} icon={<PlusIcon aria-hidden weight="bold" className="size-3.5" />} className="self-start">
+              {t.calendar.addLessonDay}
+            </Button>
+          )}
         </>
       )}
     </section>

@@ -16,7 +16,8 @@ import { Menu, MenuItem } from '../../ui/Menu'
 import { Band, Card, CardLink } from '../../ui/Page'
 import { LessonShape, typeClass } from '../../ui/signature'
 import { cx } from '../../ui/cx'
-import { StatusMenu } from '../lessons/StatusMenu'
+import { useActions } from '../../shell/Actions'
+import { StatusChip, StatusMenu } from '../lessons/StatusMenu'
 import { isFree } from './rules'
 
 /** The statuses a lesson can be given from here; "scheduled" is never chosen by hand. */
@@ -38,13 +39,14 @@ function lessonWhen(i18n: Pick<I18n, 'date'>, value: string) {
 /**
  * Every lesson of the child: the package's period as a calendar (attended, absent and planned at a
  * glance), or as a list across all periods: what comes next first, then the past, newest first, with
- * a rule where the current package begins. Attendance can be corrected from either.
+ * a rule where the current package begins. Attendance can be corrected from either; staff only look.
  */
 export function ChildLessons({ registration, level }: { registration: Registration; level: 2 | 3 }) {
   const i18n = useI18n()
   const { t, plural } = i18n
   const toast = useToast()
   const client = useQueryClient()
+  const { readOnly } = useActions()
   const lessons = useChildLessons(registration.id)
   const [saving, setSaving] = useState<Set<string>>(() => new Set())
   const free = isFree(registration)
@@ -88,6 +90,7 @@ export function ChildLessons({ registration, level }: { registration: Registrati
 
   const showCalendar = !free && mode === 'calendar'
   const outside = total - inPeriod.length
+  const onChange = readOnly ? undefined : (lesson: ChildLesson, status: AttendanceStatus) => void change(lesson, status)
 
   return (
     <Card
@@ -135,9 +138,9 @@ export function ChildLessons({ registration, level }: { registration: Registrati
         // An empty grid with no month and no lessons says nothing; say it in words in both views
         <p className="px-4 pb-5 text-[0.9375rem] text-ink-3 sm:px-[1.375rem]">{t.children.detail.lessonsEmpty}</p>
       ) : showCalendar ? (
-        <PeriodCalendar start={period.start} end={period.end} lessons={inPeriod} saving={saving} onChange={(lesson, status) => void change(lesson, status)} />
+        <PeriodCalendar start={period.start} end={period.end} lessons={inPeriod} saving={saving} onChange={onChange} />
       ) : (
-        <LessonList registration={registration} rows={rows} saving={saving} onChange={(lesson, status) => void change(lesson, status)} level={level} />
+        <LessonList registration={registration} rows={rows} saving={saving} onChange={onChange} level={level} />
       )}
     </Card>
   )
@@ -145,13 +148,15 @@ export function ChildLessons({ registration, level }: { registration: Registrati
 
 type ChangeProps = {
   saving: Set<string>
-  onChange: (lesson: ChildLesson, status: AttendanceStatus) => void
+  /** Missing for staff, who see attendance but do not enter it. */
+  onChange?: (lesson: ChildLesson, status: AttendanceStatus) => void
 }
 
 /**
  * The period as a month-like grid, Monday first. A lesson day takes its type's felt with a badge:
  * a green check when attended, a red X when absent, a ring while planned (amber once its attendance
- * is overdue). Today is outlined. Days outside the period are quiet. Tapping a lesson day corrects it.
+ * is overdue). Today is outlined. Days outside the period are quiet. Tapping a lesson day corrects it
+ * (for staff the day only says what happened).
  */
 function PeriodCalendar({ start, end, lessons, saving, onChange }: { start: Date; end: Date; lessons: ChildLesson[] } & ChangeProps) {
   const i18n = useI18n()
@@ -284,6 +289,27 @@ function LessonDay({ day, lessons, isToday, saving, onChange }: { day: Date; les
   const label = `${date(day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${lessons
     .map((lesson) => `${titleOf(lesson)}, ${timeOf(lesson)}, ${statusOf(lesson)}`)
     .join('; ')}`
+  const badges = (
+    <span className="flex gap-0.5">
+      {lessons.slice(0, 2).map((lesson) => (
+        <Badge key={lesson.id} lesson={lesson} />
+      ))}
+    </span>
+  )
+  const cell = cx(
+    typeClass(first.event_type),
+    'flex h-11 w-full flex-col items-center justify-center gap-0.5 rounded-xl bg-(--t-felt) text-[0.84375rem] leading-4 font-medium text-(--t-ink)'
+  )
+
+  // Staff: the same day, saying (and on hover showing) what happened, with nothing to choose
+  if (!onChange) {
+    return (
+      <span role="img" aria-label={label} title={label} className={cx(cell, isToday && 'shadow-[inset_0_0_0_2px_var(--fill)]')}>
+        <span aria-hidden>{day.getDate()}</span>
+        {badges}
+      </span>
+    )
+  }
 
   return (
     <Menu
@@ -294,19 +320,14 @@ function LessonDay({ day, lessons, isToday, saving, onChange }: { day: Date; les
           aria-label={label}
           isDisabled={lessons.some((lesson) => saving.has(lesson.id))}
           className={cx(
-            typeClass(first.event_type),
-            'flex h-11 w-full flex-col items-center justify-center gap-0.5 rounded-xl bg-(--t-felt) text-[0.84375rem] leading-4 font-medium text-(--t-ink) outline-none',
-            'transition-[box-shadow,scale,opacity] duration-150 data-pressed:scale-[0.96] data-disabled:opacity-60',
+            cell,
+            'outline-none transition-[box-shadow,scale,opacity] duration-150 data-pressed:scale-[0.96] data-disabled:opacity-60',
             'data-hovered:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--t-mid)_55%,transparent)] data-focus-visible:ring-2 data-focus-visible:ring-focus',
             isToday && 'shadow-[inset_0_0_0_2px_var(--fill)]!'
           )}
         >
           <span aria-hidden>{day.getDate()}</span>
-          <span className="flex gap-0.5">
-            {lessons.slice(0, 2).map((lesson) => (
-              <Badge key={lesson.id} lesson={lesson} />
-            ))}
-          </span>
+          {badges}
         </AriaButton>
       }
     >
@@ -390,15 +411,19 @@ function LessonList({ registration, rows, saving, onChange, level }: { registrat
             </p>
           ))}
         </div>
-        <StatusMenu
-          status={lesson.status}
-          options={STATUSES}
-          onChange={(status) => onChange(lesson, status)}
-          label={fmt(t.children.detail.lessonStatus, { name: when })}
-          overdue={overdue}
-          overdueLabel={t.children.detail.notMarked}
-          isDisabled={saving.has(lesson.id)}
-        />
+        {onChange ? (
+          <StatusMenu
+            status={lesson.status}
+            options={STATUSES}
+            onChange={(status) => onChange(lesson, status)}
+            label={fmt(t.children.detail.lessonStatus, { name: when })}
+            overdue={overdue}
+            overdueLabel={t.children.detail.notMarked}
+            isDisabled={saving.has(lesson.id)}
+          />
+        ) : (
+          <StatusChip status={lesson.status} overdue={overdue} overdueLabel={t.children.detail.notMarked} />
+        )}
       </li>
     )
   }

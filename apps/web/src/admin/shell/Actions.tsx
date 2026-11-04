@@ -10,6 +10,8 @@ export type ActionsValue = {
   openQuickAdd: () => void
   openPalette: () => void
   startTask: (kind: TaskKind, params?: Record<string, unknown>) => void
+  /** Staff: nothing can be added or changed, so no "New" button; a lesson still opens, to be looked at. */
+  readOnly: boolean
 }
 
 export const ActionsContext = createContext<ActionsValue | null>(null)

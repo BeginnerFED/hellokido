@@ -36,7 +36,8 @@ type PageProps = {
 export function Page({ title, summary, toolbar, back, lead, action, crumb, children, width = 'default', className }: PageProps) {
   const { t } = useI18n()
   const actions = useActions()
-  const add = action === false ? null : (action ?? { label: t.shell.quickAdd.button, onPress: actions.openQuickAdd })
+  // Staff add nothing: no page action and no general "New"
+  const add = action === false || actions.readOnly ? null : (action ?? { label: t.shell.quickAdd.button, onPress: actions.openQuickAdd })
   const sentinel = useRef<HTMLDivElement>(null)
   const [stuck, setStuck] = useState(false)
 
@@ -87,12 +88,14 @@ export function Page({ title, summary, toolbar, back, lead, action, crumb, child
             </div>
           </div>
           <div className="flex items-center gap-2 lg:hidden">
-            <IconButton label={t.shell.palette.open} variant="quiet" onPress={actions.openPalette}>
+            <IconButton label={actions.readOnly ? t.shell.palette.staffOpen : t.shell.palette.open} variant="quiet" onPress={actions.openPalette}>
               <MagnifyingGlassIcon aria-hidden className="size-5" />
             </IconButton>
-            <IconButton label={t.shell.quickAdd.title} variant="primary" onPress={actions.openQuickAdd}>
-              <PlusIcon aria-hidden weight="bold" className="size-5" />
-            </IconButton>
+            {!actions.readOnly && (
+              <IconButton label={t.shell.quickAdd.title} variant="primary" onPress={actions.openQuickAdd}>
+                <PlusIcon aria-hidden weight="bold" className="size-5" />
+              </IconButton>
+            )}
           </div>
           <div className="hidden flex-wrap items-center gap-2.5 lg:flex">
             {toolbar}
@@ -155,7 +158,7 @@ function TopBar({ title, back }: { title: ReactNode; back?: { href: string; labe
         className="flex h-10 w-[21.25rem] max-w-full min-w-[12.5rem] shrink items-center gap-2.5 rounded-full bg-felt pr-1.5 pl-4 text-left text-[0.90625rem] text-ink-3 outline-none transition-colors duration-150 data-hovered:bg-track data-focus-visible:ring-2 data-focus-visible:ring-focus"
       >
         <MagnifyingGlassIcon aria-hidden className="size-[1.125rem] shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t.shell.palette.open}</span>
+        <span className="min-w-0 flex-1 truncate">{actions.readOnly ? t.shell.palette.staffOpen : t.shell.palette.open}</span>
         <kbd className="grid h-7 shrink-0 place-items-center rounded-full bg-raised px-[0.5625rem] font-sans text-xs font-medium text-ink-2 shadow-lift dark:bg-track dark:shadow-none">
           {t.shell.palette.shortcut}
         </kbd>

@@ -20,7 +20,8 @@ type MonthProps = {
   now: Date
   onOpenDay: (day: Date) => void
   onOpen: (lesson: Lesson) => void
-  onCreateDay: (day: Date) => void
+  /** Missing for staff, who add no lessons. */
+  onCreateDay?: (day: Date) => void
 }
 
 const COLUMNS = 'grid grid-cols-[8.5rem_repeat(7,minmax(0,1fr))] gap-1.5'
@@ -108,7 +109,7 @@ function MonthDay({
       )}
     >
       {/* The empty day: a click adds a lesson on it, the time is picked in the sheet */}
-      <div aria-hidden className="absolute inset-0 cursor-cell rounded-tablet" onClick={() => onCreateDay(day)} />
+      {onCreateDay && <div aria-hidden className="absolute inset-0 cursor-cell rounded-tablet" onClick={() => onCreateDay(day)} />}
       <div className="pointer-events-none relative flex flex-col gap-1">
         <AriaButton
           onPress={() => onOpenDay(day)}

@@ -27,11 +27,12 @@ import {
 } from '@phosphor-icons/react'
 import type { Messages } from '@hellokido/core/i18n'
 import { matchesSearch } from '@hellokido/core/rules/text.js'
+import { useIsStaff } from '../providers/Auth'
 import { useI18n } from '../providers/I18n'
 import { Sheet } from '../ui/Sheet'
 import { cx } from '../ui/cx'
 import { ActionsContext, type TaskKind, type TaskRequest } from './Actions'
-import { NAV, SETTINGS_NAV } from './nav'
+import { navFor, settingsFor } from './nav'
 import { TaskHost, usePaletteChildren } from './tasks'
 
 export const TASKS: { kind: TaskKind; icon: Icon; label: (t: Messages) => string }[] = [
@@ -45,17 +46,23 @@ export const TASKS: { kind: TaskKind; icon: Icon; label: (t: Messages) => string
 ]
 
 export function ActionsProvider({ children }: { children: ReactNode }) {
+  const readOnly = useIsStaff()
   const [quickAddOpen, setQuickAddOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [task, setTask] = useState<TaskRequest | null>(null)
   const taskCount = useRef(0)
 
-  const startTask = useCallback((kind: TaskKind, params?: Record<string, unknown>) => {
-    setQuickAddOpen(false)
-    setPaletteOpen(false)
-    taskCount.current += 1
-    setTask({ kind, params, id: taskCount.current })
-  }, [])
+  const startTask = useCallback(
+    (kind: TaskKind, params?: Record<string, unknown>) => {
+      // Staff only look: an existing lesson opens (read only there), every other task stays shut
+      if (readOnly && !(kind === 'lesson' && typeof params?.lessonId === 'string')) return
+      setQuickAddOpen(false)
+      setPaletteOpen(false)
+      taskCount.current += 1
+      setTask({ kind, params, id: taskCount.current })
+    },
+    [readOnly]
+  )
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -69,15 +76,22 @@ export function ActionsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ openQuickAdd: () => setQuickAddOpen(true), openPalette: () => setPaletteOpen(true), startTask }),
-    [startTask]
+    () => ({
+      openQuickAdd: () => {
+        if (!readOnly) setQuickAddOpen(true)
+      },
+      openPalette: () => setPaletteOpen(true),
+      startTask,
+      readOnly
+    }),
+    [startTask, readOnly]
   )
 
   return (
     <ActionsContext.Provider value={value}>
       {children}
-      <QuickAddSheet isOpen={quickAddOpen} onOpenChange={setQuickAddOpen} onPick={startTask} />
-      <CommandPalette isOpen={paletteOpen} onOpenChange={setPaletteOpen} onTask={startTask} />
+      {!readOnly && <QuickAddSheet isOpen={quickAddOpen} onOpenChange={setQuickAddOpen} onPick={startTask} />}
+      <CommandPalette isOpen={paletteOpen} onOpenChange={setPaletteOpen} onTask={startTask} readOnly={readOnly} />
       <TaskHost task={task} onDone={() => setTask(null)} />
     </ActionsContext.Provider>
   )
@@ -109,7 +123,17 @@ function QuickAddSheet({ isOpen, onOpenChange, onPick }: { isOpen: boolean; onOp
 
 type PaletteItem = { id: string; label: string; detail?: string; section: 'people' | 'actions' | 'pages'; run: () => void; icon?: Icon }
 
-function CommandPalette({ isOpen, onOpenChange, onTask }: { isOpen: boolean; onOpenChange: (open: boolean) => void; onTask: (kind: TaskKind) => void }) {
+function CommandPalette({
+  isOpen,
+  onOpenChange,
+  onTask,
+  readOnly
+}: {
+  isOpen: boolean
+  onOpenChange: (open: boolean) => void
+  onTask: (kind: TaskKind) => void
+  readOnly: boolean
+}) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
@@ -121,14 +145,15 @@ function CommandPalette({ isOpen, onOpenChange, onTask }: { isOpen: boolean; onO
 
   const close = () => onOpenChange(false)
   const sections = useMemo(() => {
-    const pages: PaletteItem[] = [...NAV, SETTINGS_NAV].map((item) => ({
+    const settings = settingsFor(readOnly)
+    const pages: PaletteItem[] = [...navFor(readOnly), ...(settings ? [settings] : [])].map((item) => ({
       id: `page:${item.to}`,
       label: item.label(t),
       section: 'pages',
       icon: item.icon,
       run: () => navigate(item.to)
     }))
-    const tasks: PaletteItem[] = TASKS.map((task) => ({
+    const tasks: PaletteItem[] = (readOnly ? [] : TASKS).map((task) => ({
       id: `task:${task.kind}`,
       label: task.label(t),
       section: 'actions',
@@ -147,9 +172,10 @@ function CommandPalette({ isOpen, onOpenChange, onTask }: { isOpen: boolean; onO
       { id: 'actions', title: t.shell.palette.actions, items: tasks },
       { id: 'pages', title: t.shell.palette.pages, items: pages }
     ].filter((section) => section.items.length > 0)
-  }, [t, people, query, navigate, onTask])
+  }, [t, people, query, navigate, onTask, readOnly])
 
   const byId = useMemo(() => new Map(sections.flatMap((s) => s.items).map((item) => [item.id, item])), [sections])
+  const label = readOnly ? t.shell.palette.staffOpen : t.shell.palette.open
 
   return (
     <ModalOverlay
@@ -159,17 +185,17 @@ function CommandPalette({ isOpen, onOpenChange, onTask }: { isOpen: boolean; onO
       className="fixed inset-0 z-[55] bg-scrim px-3 pt-[max(0.75rem,env(safe-area-inset-top))] data-entering:animate-fade-in data-exiting:animate-fade-out sm:px-6 sm:pt-[12vh]"
     >
       <Modal className="mx-auto w-full max-w-xl overflow-hidden rounded-sheet bg-sheet text-ink shadow-float outline-none data-entering:animate-pop-in data-exiting:animate-pop-out">
-        <Dialog aria-label={t.shell.palette.open} className="outline-none">
+        <Dialog aria-label={label} className="outline-none">
           <Autocomplete filter={(text, input) => matchesSearch(text, input)} inputValue={query} onInputChange={setQuery}>
-            <SearchField aria-label={t.shell.palette.open} autoFocus className="flex items-center gap-2 border-b border-line px-4">
+            <SearchField aria-label={label} autoFocus className="flex items-center gap-2 border-b border-line px-4">
               <MagnifyingGlassIcon aria-hidden className="size-5 shrink-0 text-ink-3" />
               <Input
-                placeholder={t.shell.palette.placeholder}
+                placeholder={readOnly ? t.shell.palette.staffPlaceholder : t.shell.palette.placeholder}
                 className="h-14 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
               />
             </SearchField>
             <Menu
-              aria-label={t.shell.palette.open}
+              aria-label={label}
               items={sections}
               onAction={(key) => {
                 const item = byId.get(String(key))

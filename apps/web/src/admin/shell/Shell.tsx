@@ -8,7 +8,7 @@ import { LANGUAGE_NAMES, LOCALES, type Locale } from '@hellokido/core/i18n'
 import { keys } from '../data/queries'
 import { useWaiting } from '../features/today/data'
 import { CONTACTED } from '../features/waitlist/rules'
-import { useAuth } from '../providers/Auth'
+import { useAuth, useIsStaff } from '../providers/Auth'
 import { useI18n } from '../providers/I18n'
 import { useTheme, type ThemeChoice } from '../providers/Theme'
 import { useToast } from '../providers/Toasts'
@@ -18,7 +18,7 @@ import { Segmented } from '../ui/Choice'
 import { popoverClass } from '../ui/Menu'
 import { Sheet } from '../ui/Sheet'
 import { cx } from '../ui/cx'
-import { MORE_NAV, NAV, SETTINGS_NAV, TAB_NAV, type NavItem } from './nav'
+import { moreNavFor, navFor, settingsFor, tabNavFor, type NavItem } from './nav'
 
 const COLLAPSE_KEY = 'hk-rail-collapsed'
 
@@ -53,17 +53,40 @@ export function Shell() {
   return (
     <ShellContext.Provider value={value}>
       <div className={cx('min-h-dvh bg-page text-ink', collapsed ? 'lg:pl-24' : 'lg:pl-[16.25rem]')}>
-        <Rail collapsed={collapsed} />
+        <Navigation collapsed={collapsed} />
         <main className="pb-[calc(env(safe-area-inset-bottom)+6rem)] lg:pb-0">
           <Outlet />
         </main>
-        <TabBar />
       </div>
     </ShellContext.Provider>
   )
 }
 
 type Counts = Partial<Record<string, { count: number; tone: 'action' | 'neutral'; label?: string }>>
+
+const NO_COUNTS: Counts = {}
+
+/** The rail and the phone tab bar. Staff see only their places, and no counts: the work counted is the admin's. */
+function Navigation({ collapsed }: { collapsed: boolean }) {
+  return useIsStaff() ? (
+    <>
+      <Rail collapsed={collapsed} staff counts={NO_COUNTS} />
+      <TabBar staff counts={NO_COUNTS} />
+    </>
+  ) : (
+    <AdminNavigation collapsed={collapsed} />
+  )
+}
+
+function AdminNavigation({ collapsed }: { collapsed: boolean }) {
+  const counts = useNavCounts()
+  return (
+    <>
+      <Rail collapsed={collapsed} staff={false} counts={counts} />
+      <TabBar staff={false} counts={counts} />
+    </>
+  )
+}
 
 /** The counts beside the nav items: the work waiting on Today (amber) and the families on the waitlist. */
 function useNavCounts(): Counts {
@@ -77,10 +100,10 @@ function useNavCounts(): Counts {
   }
 }
 
-function Rail({ collapsed }: { collapsed: boolean }) {
+function Rail({ collapsed, staff, counts }: { collapsed: boolean; staff: boolean; counts: Counts }) {
   const { t } = useI18n()
   const { pathname } = useLocation()
-  const counts = useNavCounts()
+  const settings = settingsFor(staff)
   return (
     <aside
       className={cx(
@@ -90,7 +113,7 @@ function Rail({ collapsed }: { collapsed: boolean }) {
     >
       <Link
         href="/"
-        aria-label={t.shell.nav.today}
+        aria-label={navFor(staff)[0].label(t)}
         className={cx(
           'mx-auto mb-[1.375rem] block shrink-0 rounded-control outline-none transition-opacity duration-150 data-hovered:opacity-80 data-focus-visible:ring-2 data-focus-visible:ring-focus',
           collapsed ? 'w-10' : 'w-[9.375rem]'
@@ -104,14 +127,14 @@ function Rail({ collapsed }: { collapsed: boolean }) {
       </Link>
       <nav aria-label={t.shell.nav.main} className="relative -mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 py-0.5">
         <ul className="flex flex-col gap-[3px]">
-          {NAV.map((item) => (
+          {navFor(staff).map((item) => (
             <li key={item.to}>
               <RailLink item={item} active={item.match(pathname)} collapsed={collapsed} badge={counts[item.to]} />
             </li>
           ))}
         </ul>
         <div className="mt-auto flex flex-col gap-1.5 pt-4">
-          <RailLink item={SETTINGS_NAV} active={SETTINGS_NAV.match(pathname)} collapsed={collapsed} />
+          {settings && <RailLink item={settings} active={settings.match(pathname)} collapsed={collapsed} />}
           <AccountBlock collapsed={collapsed} />
         </div>
       </nav>
@@ -248,13 +271,13 @@ function AccountControls() {
   )
 }
 
-/** Phones: the four daily places and "More" in a floating glass bar. */
-function TabBar() {
+/** Phones: the four daily places and "More" in a floating glass bar (staff: their two places, and the account under "More"). */
+function TabBar({ staff, counts }: { staff: boolean; counts: Counts }) {
   const { t } = useI18n()
   const { pathname } = useLocation()
   const [moreOpen, setMoreOpen] = useState(false)
-  const counts = useNavCounts()
-  const moreActive = MORE_NAV.some((item) => item.match(pathname))
+  const moreNav = moreNavFor(staff)
+  const moreActive = moreNav.some((item) => item.match(pathname))
   const tab = (active: boolean) =>
     cx(
       'relative flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] font-medium no-underline outline-none',
@@ -268,7 +291,7 @@ function TabBar() {
         className="fixed inset-x-3 bottom-[max(0.625rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-xl rounded-full bg-[color-mix(in_srgb,var(--page)_72%,transparent)] p-1 shadow-float backdrop-blur-xl backdrop-saturate-150 lg:hidden"
       >
         <ul className="flex h-[3.625rem] items-stretch">
-          {TAB_NAV.map((item) => {
+          {tabNavFor(staff).map((item) => {
             const active = item.match(pathname)
             const Icon = item.icon
             const badge = counts[item.to]
@@ -294,31 +317,33 @@ function TabBar() {
         </ul>
       </nav>
       <Sheet isOpen={moreOpen} onOpenChange={setMoreOpen} title={t.shell.nav.more}>
-        <ul className="flex flex-col gap-[3px]">
-          {MORE_NAV.map((item) => {
-            const Icon = item.icon
-            const active = item.match(pathname)
-            const badge = counts[item.to]
-            return (
-              <li key={item.to}>
-                <Link
-                  href={item.to}
-                  onPress={() => setMoreOpen(false)}
-                  aria-current={active ? 'page' : undefined}
-                  className={cx(
-                    'flex h-12 items-center gap-3 rounded-full px-4 text-[0.9375rem] font-medium no-underline outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus',
-                    active ? 'bg-felt text-ink' : 'text-ink-2 data-hovered:bg-hover'
-                  )}
-                >
-                  <Icon aria-hidden className={cx('size-5', active ? 'text-accent-ink' : 'text-ink-3')} />
-                  <span className="min-w-0 flex-1">{item.label(t)}</span>
-                  {badge && <span className="grid h-[1.375rem] min-w-6 place-items-center rounded-full bg-track px-[7px] text-[0.78125rem] font-semibold text-ink-2">{badge.count}</span>}
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-        <div className="mt-4 border-t border-line pt-5">
+        {moreNav.length > 0 && (
+          <ul className="flex flex-col gap-[3px]">
+            {moreNav.map((item) => {
+              const Icon = item.icon
+              const active = item.match(pathname)
+              const badge = counts[item.to]
+              return (
+                <li key={item.to}>
+                  <Link
+                    href={item.to}
+                    onPress={() => setMoreOpen(false)}
+                    aria-current={active ? 'page' : undefined}
+                    className={cx(
+                      'flex h-12 items-center gap-3 rounded-full px-4 text-[0.9375rem] font-medium no-underline outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus',
+                      active ? 'bg-felt text-ink' : 'text-ink-2 data-hovered:bg-hover'
+                    )}
+                  >
+                    <Icon aria-hidden className={cx('size-5', active ? 'text-accent-ink' : 'text-ink-3')} />
+                    <span className="min-w-0 flex-1">{item.label(t)}</span>
+                    {badge && <span className="grid h-[1.375rem] min-w-6 place-items-center rounded-full bg-track px-[7px] text-[0.78125rem] font-semibold text-ink-2">{badge.count}</span>}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <div className={cx(moreNav.length > 0 && 'mt-4 border-t border-line pt-5')}>
           <AccountControls />
         </div>
       </Sheet>

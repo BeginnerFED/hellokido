@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "app_admins": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"user_id": string
+                    "created_at": string,"created_by": string | null,"role": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"user_id": string
+                    "created_at"?: string,"created_by"?: string | null,"role"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"user_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"role"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -407,15 +407,21 @@ isOneToOne: false
 { Args: { "p_expected_extension_count": number,"p_extra_lessons"?: number,"p_new_end_date": string,"p_new_package_type": string,"p_new_start_date": string,"p_notes": string,"p_payment_amount": number,"p_payment_date": string,"p_payment_method": string,"p_payment_status": string,"p_previous_carried_lessons": number,"p_registration_id": string }; Returns: string
                            },
 "grant_admin":
-{ Args: { "p_email": string }; Returns: string
+{ Args: { "p_email": string,"p_role"?: string }; Returns: string
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_member":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "list_admins":
 { Args: Record<PropertyKey, never>; Returns: {
-              "created_at": string,"email": string,"is_self": boolean,"user_id": string
+              "created_at": string,"email": string,"is_self": boolean,"role": string,"user_id": string
             }[]
+                           },
+"my_role":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "register_push_device":
 { Args: { "device_locale": string,"device_platform": string,"device_token": string }; Returns: undefined

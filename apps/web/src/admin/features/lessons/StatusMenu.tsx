@@ -15,6 +15,21 @@ export function statusTone(status: string, overdue: boolean) {
   return 'bg-track text-ink-2'
 }
 
+/** The same chip without choices, for staff, who look at attendance but do not enter it. */
+export function StatusChip({ status, overdue = false, overdueLabel }: { status: string; overdue?: boolean; overdueLabel?: string }) {
+  const labels = useLabels()
+  return (
+    <span
+      className={cx(
+        'inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[0.8125rem] font-medium whitespace-nowrap max-lg:h-8',
+        statusTone(status, overdue)
+      )}
+    >
+      {overdue && overdueLabel ? overdueLabel : labels.attendance(status)}
+    </span>
+  )
+}
+
 /**
  * One child's attendance as a small chip that opens the choices. "Overdue" (still scheduled after the
  * day has passed) shows in the colour of things waiting for the admin.

@@ -4,12 +4,12 @@ import { RouterProvider } from 'react-aria-components'
 import { Navigate, Route, Routes, useHref, useLocation, useNavigate } from 'react-router'
 import { setSupabaseClient } from '@hellokido/core/rules/client.js'
 import { supabase } from '../lib/supabase'
-import { AuthProvider, useAuth } from './providers/Auth'
+import { AuthProvider, useAuth, useIsStaff } from './providers/Auth'
 import { I18nProvider, useI18n } from './providers/I18n'
 import { ThemeProvider } from './providers/Theme'
 import { ToastProvider } from './providers/Toasts'
 import { ActionsProvider } from './shell/ActionsHost'
-import { NoAccess } from './shell/NoAccess'
+import { AccessFailed, NoAccess } from './shell/NoAccess'
 import { OfflineNotice } from './shell/OfflineNotice'
 import { Shell } from './shell/Shell'
 import { FullScreenSpinner } from './ui/Spinner'
@@ -56,14 +56,15 @@ export default function AdminApp() {
                       </Protected>
                     }
                   >
-                    <Route index element={<TodayPage />} />
+                    {/* Staff start on the calendar: Today is the admin's work and payments */}
+                    <Route index element={<AdminOnly><TodayPage /></AdminOnly>} />
                     <Route path="calendar" element={<CalendarPage />} />
                     {/* One route for list and child, so the list keeps its search on the way back */}
                     <Route path="children/:id?" element={<ChildrenPage />} />
-                    <Route path="finance" element={<FinancePage />} />
-                    <Route path="waitlist" element={<WaitlistPage />} />
-                    <Route path="notes" element={<NotesPage />} />
-                    <Route path="settings" element={<SettingsPage />} />
+                    <Route path="finance" element={<AdminOnly><FinancePage /></AdminOnly>} />
+                    <Route path="waitlist" element={<AdminOnly><WaitlistPage /></AdminOnly>} />
+                    <Route path="notes" element={<AdminOnly><NotesPage /></AdminOnly>} />
+                    <Route path="settings" element={<AdminOnly><SettingsPage /></AdminOnly>} />
                     {/* Addresses of the previous panel keep working from old bookmarks */}
                     <Route path="registration" element={<Navigate to="/children" replace />} />
                     <Route path="remaining-usage" element={<Navigate to="/children" replace />} />
@@ -108,12 +109,20 @@ function AriaRouter({ children }: { children: ReactNode }) {
 }
 
 function Protected({ children }: { children: ReactNode }) {
-  const { loading, user, isAdmin } = useAuth()
+  const { loading, user, access } = useAuth()
   const { t } = useI18n()
   const location = useLocation()
   // Never redirect while the stored session is still being read
   if (loading) return <FullScreenSpinner label={t.common.loading} />
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />
-  if (isAdmin === false) return <NoAccess />
+  // The pages wait for the role: a staff account's first read must already leave money out
+  if (access === 'checking') return <FullScreenSpinner label={t.common.loading} />
+  if (access === 'none') return <NoAccess />
+  if (access === 'failed') return <AccessFailed />
   return <>{children}</>
+}
+
+/** Pages with money or admin work; a staff account that reaches one (an old link) lands on the calendar. */
+function AdminOnly({ children }: { children: ReactNode }) {
+  return useIsStaff() ? <Navigate to="/calendar" replace /> : <>{children}</>
 }

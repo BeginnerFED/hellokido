@@ -36,7 +36,7 @@ export default function CalendarPage() {
   const toast = useToast()
   const refresh = useRefresh()
   const client = useQueryClient()
-  const { startTask } = useActions()
+  const { startTask, readOnly } = useActions()
   const { now, dayKey: todayKey } = useClock()
   const wide = useWideLayout()
   const [params, setParams] = useSearchParams()
@@ -72,9 +72,10 @@ export default function CalendarPage() {
   const list = lessons.isPlaceholderData ? [] : (lessons.data ?? [])
   const waiting = lessons.isPending || lessons.isPlaceholderData
 
+  // Staff open a lesson to look at it; they add and move none
   const open = (lesson: Lesson) => startTask('lesson', { lessonId: lesson.id })
-  const createAt = (start: Date) => startTask('lesson', { start: start.toISOString(), withTime: true })
-  const createOn = (day: Date) => startTask('lesson', { start: startOfDay(day).toISOString(), withTime: false })
+  const createAt = readOnly ? undefined : (start: Date) => startTask('lesson', { start: start.toISOString(), withTime: true })
+  const createOn = readOnly ? undefined : (day: Date) => startTask('lesson', { start: startOfDay(day).toISOString(), withTime: false })
 
   const moveFailed = (error: unknown) =>
     toast({
@@ -165,21 +166,23 @@ export default function CalendarPage() {
         </IconButton>
       </div>
       <Segmented<CalendarView> aria-label={t.calendar.view} options={viewOptions} value={view} onChange={(next) => go({ view: next })} fit />
-      <Menu
-        label={t.calendar.more}
-        trigger={
-          <IconButton label={t.calendar.more} variant="quiet" className="max-lg:ml-auto">
-            <DotsThreeIcon aria-hidden weight="bold" className="size-5" />
-          </IconButton>
-        }
-      >
-        <MenuItem icon={<CopyIcon className="size-[1.125rem]" />} onAction={openCopy}>
-          {t.calendar.copyWeek}
-        </MenuItem>
-        <MenuItem icon={<ArrowSquareOutIcon className="size-[1.125rem]" />} href="/takvim" target="_blank" rel="noopener">
-          {t.calendar.publicCalendar}
-        </MenuItem>
-      </Menu>
+      {!readOnly && (
+        <Menu
+          label={t.calendar.more}
+          trigger={
+            <IconButton label={t.calendar.more} variant="quiet" className="max-lg:ml-auto">
+              <DotsThreeIcon aria-hidden weight="bold" className="size-5" />
+            </IconButton>
+          }
+        >
+          <MenuItem icon={<CopyIcon className="size-[1.125rem]" />} onAction={openCopy}>
+            {t.calendar.copyWeek}
+          </MenuItem>
+          <MenuItem icon={<ArrowSquareOutIcon className="size-[1.125rem]" />} href="/takvim" target="_blank" rel="noopener">
+            {t.calendar.publicCalendar}
+          </MenuItem>
+        </Menu>
+      )}
     </>
   )
 
@@ -189,7 +192,7 @@ export default function CalendarPage() {
       crumb={t.calendar.title}
       toolbar={toolbar}
       // Looking at another week or day, a new lesson starts there rather than back on today
-      action={{ label: t.calendar.newLesson, onPress: () => (showsToday ? startTask('lesson') : createOn(anchor)) }}
+      action={{ label: t.calendar.newLesson, onPress: () => (showsToday ? startTask('lesson') : createOn?.(anchor)) }}
       width="wide"
     >
       {/* The week's theme reads as the line under the title */}
@@ -207,7 +210,8 @@ export default function CalendarPage() {
             <div className="flex flex-col gap-3">
               {!waiting && list.length === 0 && (
                 <Notice>
-                  <span className="font-medium">{t.calendar.noLessonsWeek}</span> {t.calendar.noLessonsWeekBody}
+                  <span className="font-medium">{t.calendar.noLessonsWeek}</span>
+                  {!readOnly && ` ${t.calendar.noLessonsWeekBody}`}
                 </Notice>
               )}
               <WeekBoard
@@ -216,7 +220,7 @@ export default function CalendarPage() {
                 now={now}
                 onOpen={open}
                 onCreate={createAt}
-                onMove={(lesson, start) => void move(lesson, start)}
+                onMove={readOnly ? undefined : (lesson, start) => void move(lesson, start)}
                 onOpenDay={(day) => go({ view: 'day', date: day })}
               />
             </div>
