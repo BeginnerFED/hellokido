@@ -59,10 +59,28 @@ const tr = {
     all: 'Hepsi',
     hard: 'Zorlananlar',
     lessonProgress: '{done}/{total} rapor',
-    none: 'Son 7 günde rapor yazılmadı.',
+    none: 'Henüz rapor yazılmadı.',
+    toAll: 'Tüm raporlar',
     noneHard: 'Bu derslerde zorlanan çocuk yok.',
     rowLabel: '{name}, {mood}: {note}',
     more: { one: '{count} rapor daha göster', other: '{count} rapor daha göster' }
+  },
+  page: {
+    summary: { one: '{count} rapor kayıtlı. En yeni ders en üstte.', other: '{count} rapor kayıtlı. En yeni ders en üstte.' },
+    search: 'Çocuk ara',
+    found: { one: '{count} rapor bulundu', other: '{count} rapor bulundu' },
+    dayToday: 'Bugün',
+    dayYesterday: 'Dün',
+    empty: 'Henüz rapor yazılmadı',
+    emptyBody: 'Dersten sonra takvimde dersi açıp ya da çocuğun sayfasından yazılır.',
+    noMatch: 'Bu adla rapor bulunamadı',
+    noMatchBody: 'Adı farklı yazmayı dene ya da aramayı temizle.',
+    noHard: 'Zorlanan çocuk raporu yok',
+    older: 'Daha eski raporları göster',
+    readMore: 'Devamını oku',
+    readLess: 'Kısalt',
+    openChild: '{name} sayfasını aç',
+    written: '{name} yazdı · {time}'
   }
 }
 
@@ -125,10 +143,28 @@ const en: Widen<typeof tr> = {
     all: 'All',
     hard: 'Struggled',
     lessonProgress: '{done}/{total} reports',
-    none: 'No reports in the last 7 days.',
+    none: 'No reports written yet.',
+    toAll: 'All reports',
     noneHard: 'No child struggled in these lessons.',
     rowLabel: '{name}, {mood}: {note}',
     more: { one: 'Show {count} more report', other: 'Show {count} more reports' }
+  },
+  page: {
+    summary: { one: '{count} report saved. The latest lesson is at the top.', other: '{count} reports saved. The latest lesson is at the top.' },
+    search: 'Search a child',
+    found: { one: '{count} report found', other: '{count} reports found' },
+    dayToday: 'Today',
+    dayYesterday: 'Yesterday',
+    empty: 'No reports written yet',
+    emptyBody: 'After a lesson, write one from the lesson in the calendar or from the child’s page.',
+    noMatch: 'No reports for this name',
+    noMatchBody: 'Try another spelling or clear the search.',
+    noHard: 'No child struggled',
+    older: 'Show older reports',
+    readMore: 'Read more',
+    readLess: 'Show less',
+    openChild: 'Open {name}’s page',
+    written: 'Written by {name} · {time}'
   }
 }
 
@@ -196,10 +232,33 @@ const uk: Widen<typeof tr> = {
     all: 'Усі',
     hard: 'Було важко',
     lessonProgress: 'звітів: {done}/{total}',
-    none: 'За останні 7 днів звітів немає.',
+    none: 'Звітів ще не написано.',
+    toAll: 'Усі звіти',
     noneHard: 'На цих заняттях нікому не було важко.',
     rowLabel: '{name}, {mood}: {note}',
     more: { one: 'Показати ще {count} звіт', few: 'Показати ще {count} звіти', many: 'Показати ще {count} звітів', other: 'Показати ще {count} звіту' }
+  },
+  page: {
+    summary: {
+      one: 'Збережено {count} звіт. Найновіше заняття вгорі.',
+      few: 'Збережено {count} звіти. Найновіше заняття вгорі.',
+      many: 'Збережено {count} звітів. Найновіше заняття вгорі.',
+      other: 'Збережено {count} звіту. Найновіше заняття вгорі.'
+    },
+    search: 'Пошук дитини',
+    found: { one: 'Знайдено {count} звіт', few: 'Знайдено {count} звіти', many: 'Знайдено {count} звітів', other: 'Знайдено {count} звіту' },
+    dayToday: 'Сьогодні',
+    dayYesterday: 'Вчора',
+    empty: 'Звітів ще не написано',
+    emptyBody: 'Після заняття звіт пишуть у вікні заняття в календарі або на сторінці дитини.',
+    noMatch: 'За цим ім’ям звітів немає',
+    noMatchBody: 'Спробуйте інше написання або очистьте пошук.',
+    noHard: 'Нікому не було важко',
+    older: 'Показати старіші звіти',
+    readMore: 'Читати далі',
+    readLess: 'Згорнути',
+    openChild: 'Відкрити сторінку: {name}',
+    written: 'Автор: {name} · {time}'
   }
 }
 

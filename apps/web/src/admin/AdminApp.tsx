@@ -17,6 +17,7 @@ import Login from './pages/Login'
 import TodayPage from './features/today/TodayPage'
 import CalendarPage from './features/calendar/CalendarPage'
 import ChildrenPage from './features/children/ChildrenPage'
+import ReportsPage from './features/reports/ReportsPage'
 import FinancePage from './features/finance/FinancePage'
 import WaitlistPage from './features/waitlist/WaitlistPage'
 import NotesPage from './features/notes/NotesPage'
@@ -61,6 +62,7 @@ export default function AdminApp() {
                     <Route path="calendar" element={<CalendarPage />} />
                     {/* One route for list and child, so the list keeps its search on the way back */}
                     <Route path="children/:id?" element={<ChildrenPage />} />
+                    <Route path="reports" element={<ReportsPage />} />
                     <Route path="finance" element={<AdminOnly><FinancePage /></AdminOnly>} />
                     <Route path="waitlist" element={<AdminOnly><WaitlistPage /></AdminOnly>} />
                     <Route path="notes" element={<AdminOnly><NotesPage /></AdminOnly>} />

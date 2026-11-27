@@ -1,18 +1,22 @@
 import { useMemo } from 'react'
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   childIncomeEntries,
   childLessons,
+  countReports,
   listRegistrations,
+  listReports,
   loadCatalog,
   loadHistory,
   pendingIncome,
   recentReports,
+  reportedChildren,
   reportsForChild,
   reportsForLesson,
   usageFor,
   type Catalog,
   type Registration,
+  type ReportFilter,
   type UsageMap
 } from '@hellokido/core/api'
 import { makeLabels, usageFingerprint, type UsageRow } from '@hellokido/core/view'
@@ -117,18 +121,42 @@ export function useChildReports(id: string | undefined) {
   return useQuery({ queryKey: keys.reports('child', id ?? ''), queryFn: () => reportsForChild(id!), enabled: Boolean(id) })
 }
 
-/** Reports on the lessons of the last seven days (today included), for the admin's Today page. */
+/** The latest reports by lesson, however old, for the admin's Today page. */
 export function useRecentReports(enabled: boolean) {
-  return useQuery({
-    queryKey: keys.reports('recent'),
-    queryFn: () => {
-      const since = new Date()
-      since.setHours(0, 0, 0, 0)
-      since.setDate(since.getDate() - 6)
-      return recentReports(since)
+  return useQuery({ queryKey: keys.reports('recent'), queryFn: () => recentReports(), enabled })
+}
+
+/** Reports a page holds before "show older". */
+export const REPORTS_PAGE = 40
+
+/** Every report, the latest lesson first, read a page at a time (the Reports page). */
+export function useReportList(filter: ReportFilter, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: keys.reports('list', JSON.stringify(filter)),
+    queryFn: ({ pageParam }) => listReports(filter, pageParam, REPORTS_PAGE),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const read = pages.reduce((sum, page) => sum + page.rows.length, 0)
+      return last.rows.length < REPORTS_PAGE || read >= last.total ? undefined : read
     },
-    enabled
+    enabled,
+    // A new search keeps the last results on screen until its own arrive
+    placeholderData: keepPreviousData
   })
+}
+
+export function useReportCounts(registrationIds: string[] | undefined, enabled = true) {
+  return useQuery({
+    queryKey: keys.reports('counts', JSON.stringify(registrationIds ?? null)),
+    queryFn: () => countReports(registrationIds),
+    enabled,
+    placeholderData: keepPreviousData
+  })
+}
+
+/** The children who have reports, for the name search on the Reports page. */
+export function useReportedChildren(enabled: boolean) {
+  return useQuery({ queryKey: keys.reports('children'), queryFn: reportedChildren, enabled })
 }
 
 export function useChildEntries(id: string | undefined) {

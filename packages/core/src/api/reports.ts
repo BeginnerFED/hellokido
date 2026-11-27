@@ -1,5 +1,5 @@
 import { holdsSeat } from '../rules/attendance.js'
-import { db, unwrap, type Row } from './db'
+import { db, fetchAll, unwrap, type Row } from './db'
 
 // Reports on how a lesson went for one child (child_reports), written in the panel after the lesson.
 // One per child per lesson; never sent to parents. Every panel account reads and writes them; the
@@ -84,18 +84,20 @@ export async function reportsForChild(registrationId: string): Promise<ChildRepo
 }
 
 /**
- * Reports on lessons since a moment, for the admin's Today page: with the child's name and how many
- * seats of that lesson can take a report. Staff cannot read the children's table, so this is admins only.
+ * The latest reports by lesson, however old, for the admin's Today page: with the child's name and
+ * how many seats of that lesson can take a report. Staff cannot read the children's table, so this
+ * is admins only.
  */
-export async function recentReports(since: Date): Promise<RecentReport[]> {
+export async function recentReports(limit = 60): Promise<RecentReport[]> {
   const rows =
     unwrap(
       await db
         .from('child_reports')
         .select(`*, registrations(student_name, is_active), events!inner(${LESSON_FIELDS}, event_participants(status))`)
-        .gte('events.event_date', since.toISOString())
+        // The latest lesson first, whenever its reports were written
+        .order('events(event_date)', { ascending: false })
         .order('created_at', { ascending: false })
-        .limit(500)
+        .limit(limit)
     ) ?? []
   type Embedded = { events: ReportLesson & { event_participants: { status: string }[] }; registrations: { student_name: string; is_active: boolean | null } | null }
   return (rows as unknown as (ChildReport & Embedded)[])
@@ -110,6 +112,66 @@ export async function recentReports(since: Date): Promise<RecentReport[]> {
         lessonReportable: seats.filter((seat) => canReportSeat(seat.status)).length
       }
     })
+}
+
+/** A report on the Reports page: its lesson, and how many of that lesson's seats take one and have one. */
+export type ListedReport = ChildReportWithLesson & { lessonReportable: number; lessonWritten: number }
+
+export type ReportFilter = {
+  /** Only these children's reports (a name search); none given means every child. */
+  registrationIds?: string[]
+  hardOnly?: boolean
+}
+
+/**
+ * Every report, the latest lesson first, a page at a time, for the Reports page. Names are not
+ * read here: staff cannot read the children's table, so the page takes them from its children list.
+ */
+export async function listReports(filter: ReportFilter, offset: number, limit: number): Promise<{ rows: ListedReport[]; total: number }> {
+  let query = db
+    .from('child_reports')
+    .select(`*, events!inner(${LESSON_FIELDS}, event_participants(status), child_reports(count))`, { count: 'exact' })
+  if (filter.registrationIds) query = query.in('registration_id', filter.registrationIds)
+  if (filter.hardOnly) query = query.eq('mood', 'hard')
+  const result = await query
+    .order('events(event_date)', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id')
+    .range(offset, offset + limit - 1)
+  type Embedded = { events: ReportLesson & { event_participants: { status: string }[]; child_reports: { count: number }[] } }
+  const rows = (unwrap(result) ?? []) as unknown as (ChildReport & Embedded)[]
+  return {
+    total: result.count ?? rows.length,
+    rows: rows.map(({ events, ...row }) => {
+      const { event_participants: seats, child_reports: written, ...lesson } = events
+      return {
+        ...asReport(row),
+        lesson,
+        lessonReportable: seats.filter((seat) => canReportSeat(seat.status)).length,
+        lessonWritten: written[0]?.count ?? 0
+      }
+    })
+  }
+}
+
+/** How many reports there are, and how many say the child had a hard time. */
+export async function countReports(registrationIds?: string[]): Promise<{ all: number; hard: number }> {
+  const count = (hardOnly: boolean) => {
+    let query = db.from('child_reports').select('id', { count: 'exact', head: true })
+    if (registrationIds) query = query.in('registration_id', registrationIds)
+    if (hardOnly) query = query.eq('mood', 'hard')
+    return query
+  }
+  const [all, hard] = await Promise.all([count(false), count(true)])
+  if (all.error) throw all.error
+  if (hard.error) throw hard.error
+  return { all: all.count ?? 0, hard: hard.count ?? 0 }
+}
+
+/** The children who have at least one report, each once (a name search looks among them only). */
+export async function reportedChildren(): Promise<string[]> {
+  const rows = await fetchAll<{ registration_id: string }>(() => db.from('child_reports').select('registration_id').order('id'))
+  return [...new Set(rows.map((row) => row.registration_id))]
 }
 
 /** Blank notes are stored as none. */

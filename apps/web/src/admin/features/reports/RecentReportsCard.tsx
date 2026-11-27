@@ -6,9 +6,8 @@ import { reportAuthorName, type RecentReport, type ReportLesson } from '@helloki
 import { useLabels, useRecentReports } from '../../data/queries'
 import { useI18n } from '../../providers/I18n'
 import { Avatar, LoadError, Mark } from '../../ui/Bits'
-import { Button } from '../../ui/Button'
 import { CardTabs } from '../../ui/Figures'
-import { Card } from '../../ui/Page'
+import { Card, CardLink } from '../../ui/Page'
 import { LessonShape } from '../../ui/signature'
 import { cx } from '../../ui/cx'
 import { useLessonTitle } from '../lessons/LessonBits'
@@ -23,9 +22,10 @@ type Group = { lesson: ReportLesson; reports: RecentReport[]; reportable: number
 
 /**
  * The admin's look at the latest reports, at the foot of Today's right column: the most recent
- * lesson day that has any, lesson by lesson, with how many of each lesson's reports are written.
- * "Zorlananlar" keeps only the children who had a hard time. Each row opens the child's page. Not a
- * job: nothing here waits. Built like the payments card above it, with the filter across the card.
+ * lesson day that has any, however long ago, lesson by lesson, with how many of each lesson's
+ * reports are written. "Zorlananlar" keeps only the children who had a hard time. Each row opens
+ * the child's page; the footer leads to every report. Not a job: nothing here waits. Built like the
+ * payments card above it, with the filter across the card.
  */
 export function RecentReportsCard({ className }: { className?: string }) {
   const { t, fmt, plural, date, tag } = useI18n()
@@ -77,7 +77,18 @@ export function RecentReportsCard({ className }: { className?: string }) {
   const hidden = matching - visible.reduce((sum, group) => sum + group.rows.length, 0)
 
   return (
-    <Card className={className}>
+    <Card
+      className={className}
+      // Every report, however old, is one step away on the Reports page
+      footer={
+        day ? (
+          <>
+            {hidden > 0 ? <CardLink onPress={() => setShowAll(true)}>{plural(t.reports.recent.more, hidden)}</CardLink> : <span />}
+            <CardLink href="/reports">{t.reports.recent.toAll}</CardLink>
+          </>
+        ) : undefined
+      }
+    >
       {/* A card header, but the summary wraps instead of being cut: it names who wrote */}
       <div className="px-4 pt-[1.125rem] pb-3 sm:px-[1.375rem]">
         <h2 className="text-[1.1875rem] leading-[1.5625rem] font-semibold tracking-[-0.015em]">{t.reports.recent.title}</h2>
@@ -170,14 +181,6 @@ export function RecentReportsCard({ className }: { className?: string }) {
               </section>
             )
           })}
-        </div>
-      )}
-
-      {hidden > 0 && (
-        <div className="flex justify-center border-t border-line px-4 py-3 sm:px-[1.375rem]">
-          <Button size="sm" variant="quiet" onPress={() => setShowAll(true)}>
-            {plural(t.reports.recent.more, hidden)}
-          </Button>
         </div>
       )}
     </Card>
