@@ -12,6 +12,7 @@ import { Menu, MenuItem } from '../../ui/Menu'
 import { Page } from '../../ui/Page'
 import { useMediaQuery, useWideLayout } from '../../ui/useMediaQuery'
 import { useClock } from '../today/clock'
+import { BankAccountCard, useBankAccount } from './BankAccount'
 import { CategoriesSection } from './Categories'
 import { ExpectedSection, useExpected } from './Expected'
 import { MonthlySection } from './Monthly'
@@ -77,11 +78,13 @@ export default function FinancePage() {
   const onTheWay = useCardsOnTheWay(today)
   const catalog = useCatalog()
   const settle = catalog.data ? (catalog.data.settings.cardSettlementDays ?? 30) : catalog.isError ? 30 : null
+  const payoutIds = cycle ? payouts : undefined
+  const account = useBankAccount({ income: income.data, expenses: expenses.data, period, settle, today, payouts: payoutIds, enabled: ready })
   // The same rows as the "expected" list below
   const expected = useExpected(dayKey)
   const before = useMemo(
-    () => totalsOf(series.data, series.first, stepPeriod(period, -1, rule), cycle ? payouts : undefined),
-    [series.data, series.first, period, rule, cycle, payouts]
+    () => totalsOf(series.data, series.first, stepPeriod(period, -1, rule), payoutIds),
+    [series.data, series.first, period, rule, payoutIds]
   )
 
   // The current period keeps a clean address; any other period is written into it
@@ -97,6 +100,7 @@ export default function FinancePage() {
   }
   const show = (what: ShowWhat) => {
     if (what === 'in' || what === 'out') setFilter({ ...NO_FILTER, kind: what })
+    if (what === 'bankIn' || what === 'bankOut') setFilter({ ...NO_FILTER, kind: what === 'bankIn' ? 'in' : 'out', methods: ['banka'] })
     requestAnimationFrame(() => scrollTo(what === 'bank' ? ON_THE_WAY_ID : what === 'expected' ? EXPECTED_ID : MOVES_ID))
   }
 
@@ -145,6 +149,9 @@ export default function FinancePage() {
       onShow={show}
     />
   )
+  const bank = !failed && (
+    <BankAccountCard account={loaded ? account.data : undefined} isError={account.isError} waiting={waiting || account.waiting} onRetry={account.retry} onShow={show} />
+  )
   const chart = rule && <MonthsChart today={today} rule={rule} payouts={payouts} period={period} series={series} onPick={go} />
   const moves = (
     <MovesSection
@@ -182,7 +189,10 @@ export default function FinancePage() {
       <div className="min-h-11">{rule && <PeriodNav period={period} today={today} rule={rule} onChange={go} />}</div>
       {wide ? (
         <>
-          <div className="mt-[1.125rem]">{overview}</div>
+          <div className="mt-[1.125rem] flex flex-col gap-3.5">
+            {overview}
+            {bank}
+          </div>
           {/* Both columns end on one line: the moves fill what is left beside the right column and
               scroll inside, so a busy period no longer stretches the page far below everything else */}
           <div className="mt-5 grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-5">
@@ -203,6 +213,7 @@ export default function FinancePage() {
       ) : (
         <div className="mt-5 flex flex-col gap-4">
           {overview}
+          {bank}
           {monthly}
           {moves}
           {waitingMoney}

@@ -184,29 +184,27 @@ export async function pendingIncome(): Promise<IncomeLine[]> {
   return [...entries.map(fromEntry), ...ledger.map(fromLedger)]
 }
 
-/** Card payments taken since `from`: the money the bank will credit later. */
-export async function cardPaymentsSince(from: Date): Promise<IncomeLine[]> {
+/** Card payments taken since `from` (and before `until`): the money the bank will credit later. */
+export async function cardPaymentsSince(from: Date, until?: Date): Promise<IncomeLine[]> {
   const [ledger, entries] = await Promise.all([
-    fetchAll<LedgerJoined>(() =>
-      db
+    fetchAll<LedgerJoined>(() => {
+      const rows = db
         .from('financial_records')
         .select(LEDGER_FIELDS(false))
         .eq('payment_status', 'odendi')
         .eq('payment_method', 'kart')
         .gte('payment_date', from.toISOString())
-        .order('payment_date', { ascending: false })
-        .order('id')
-    ),
-    fetchAll<EntryJoined>(() =>
-      db
+      return (until ? rows.lt('payment_date', until.toISOString()) : rows).order('payment_date', { ascending: false }).order('id')
+    }),
+    fetchAll<EntryJoined>(() => {
+      const rows = db
         .from('income_entries')
         .select(ENTRY_FIELDS)
         .eq('payment_status', 'odendi')
         .eq('payment_method', 'kart')
         .gte('payment_date', from.toISOString())
-        .order('payment_date', { ascending: false })
-        .order('id')
-    )
+      return (until ? rows.lt('payment_date', until.toISOString()) : rows).order('payment_date', { ascending: false }).order('id')
+    })
   ])
   return [...ledger.map(fromLedger), ...entries.map(fromEntry)].sort(byPaymentDateDesc)
 }

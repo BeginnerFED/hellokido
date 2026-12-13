@@ -101,6 +101,65 @@ export function leftByPlace(income: { amount: number; method: string }[], expens
 /** The day card money taken on `paymentDate` reaches the bank, `days` after (Settings › Card payments). */
 export const arrivalOf = (paymentDate: string, days: number) => startOfDay(addDays(new Date(paymentDate), days))
 
+type BankIncome = { amount: number; method: string; paymentDate: string | null }
+/** What moved on the bank account in a period; `left` is what the account should hold from it. */
+export type BankAccount = {
+  transfers: { amount: number; count: number }
+  /** Card money by the day it reaches the account, so some of it was taken in an earlier period. */
+  cards: { amount: number; count: number; earlier: number }
+  out: { amount: number; count: number }
+  /** The bank part of the salary pay-out. */
+  salaries: number
+  beforeSalaries: number
+  left: number
+}
+
+/**
+ * The bank account over a period, to hold against the bank's own figure: transfers in, card money
+ * that arrived, expenses paid from the bank and the bank part of the salaries. `earlierCards` are
+ * the card payments taken before the period (`settle` days back are enough).
+ */
+export function bankAccount(
+  income: BankIncome[],
+  earlierCards: BankIncome[],
+  expenses: { id: string; amount: number; payment_method: string | null }[],
+  { period, settle, today, payouts }: { period: Period; settle: number; today: Date; payouts?: Set<string> }
+): BankAccount {
+  const account = { transfers: { amount: 0, count: 0 }, cards: { amount: 0, count: 0, earlier: 0 }, out: { amount: 0, count: 0 }, salaries: 0 }
+  const arrived = (line: BankIncome) => {
+    if (line.method !== 'kart' || !line.paymentDate) return false
+    const day = arrivalOf(line.paymentDate, settle)
+    return inPeriod(period, day) && day < today
+  }
+  for (const line of income) {
+    if (line.method !== 'kart' && placeOf(line.method) === 'bank') {
+      account.transfers.amount += line.amount
+      account.transfers.count += 1
+    } else if (arrived(line)) {
+      account.cards.amount += line.amount
+      account.cards.count += 1
+    }
+  }
+  for (const line of earlierCards) {
+    if (!arrived(line)) continue
+    account.cards.amount += line.amount
+    account.cards.count += 1
+    account.cards.earlier += 1
+  }
+  for (const row of expenses) {
+    if (placeOf(row.payment_method) !== 'bank') continue
+    const amount = Number(row.amount) || 0
+    if (payouts?.has(row.id)) account.salaries += amount
+    else {
+      account.out.amount += amount
+      account.out.count += 1
+    }
+  }
+  // Whole kuruş: sums of decimals otherwise leave a stray 0.0000001 that turns zero into "−0"
+  const beforeSalaries = Math.round((account.transfers.amount + account.cards.amount - account.out.amount) * 100) / 100
+  return { ...account, beforeSalaries, left: Math.round((beforeSalaries - account.salaries) * 100) / 100 }
+}
+
 /**
  * Grid lines for a money chart in round steps (1, 2, 2.5, 5 × 10ⁿ): three to five of them, the set
  * whose top line sits closest above the tallest bar, so the bars use the height they have.

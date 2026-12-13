@@ -63,6 +63,19 @@ const tr = {
     // Beside all card money on its way: the part of it the viewed period's split counts
     bankOfPeriod: '{amount} bu dönemden'
   },
+  account: {
+    title: 'Bankada kalan',
+    hint: 'Seçili dönemde hesaba giren eksi çıkan',
+    beforeSalaries: 'Maaşlardan önce {amount}',
+    over: 'Kayıtlara göre hesaba girenden fazlası çıkmış',
+    transfers: 'Bankaya gelen',
+    cards: 'Hesaba geçen kart',
+    earlier: 'Önceki dönemden',
+    out: 'Bankadan giden',
+    salaries: 'Bankadan maaşlar',
+    showIn: 'Bankaya gelen ödemeleri göster',
+    showOut: 'Bankadan ödenen giderleri göster'
+  },
   moves: {
     title: 'Hareketler',
     kinds: { all: 'Tümü', in: 'Gelen', out: 'Giden' },
@@ -296,6 +309,19 @@ const en: Widen<typeof tr> = {
     inBank: 'In the bank',
     bankOfPeriod: '{amount} from this period'
   },
+  account: {
+    title: 'Left in the bank',
+    hint: 'Into the account minus out of it, in this period',
+    beforeSalaries: '{amount} before salaries',
+    over: 'By the records, more left the account than came in',
+    transfers: 'Into the bank',
+    cards: 'Card money arrived',
+    earlier: 'From the period before',
+    out: 'Out of the bank',
+    salaries: 'Salaries from the bank',
+    showIn: 'Show the payments into the bank',
+    showOut: 'Show the expenses paid from the bank'
+  },
   moves: {
     title: 'Transactions',
     kinds: { all: 'All', in: 'In', out: 'Out' },
@@ -527,6 +553,19 @@ const uk: Widen<typeof tr> = {
     showBank: 'Показати гроші в дорозі',
     inBank: 'На рахунку',
     bankOfPeriod: '{amount} з цього періоду'
+  },
+  account: {
+    title: 'Залишок на рахунку',
+    hint: 'Надійшло на рахунок мінус списано за вибраний період',
+    beforeSalaries: 'До зарплат {amount}',
+    over: 'За записами, з рахунку пішло більше, ніж надійшло',
+    transfers: 'Надійшло',
+    cards: 'З карток',
+    earlier: 'З минулого періоду',
+    out: 'Списано',
+    salaries: 'Зарплати',
+    showIn: 'Показати надходження на рахунок',
+    showOut: 'Показати витрати з рахунку'
   },
   moves: {
     title: 'Операції',

@@ -361,7 +361,7 @@ A cool white-and-felt board with one HelloKido blue for action, three logo colou
 - **Lesson felts.** İngilizce sky (felt #e0eff9, ink #08466a, track #c9e2f3, mid #0086c6); Duyusal sun (felt #fbefc5, ink #634700, track #f2dd98, mid #e9b200); Özel pink (felt #fae3eb, ink #872850, track #f1c9d7, mid #da5d87). The felt fills a whole lesson card, block or chosen tile; the track carries its controls; the mid tone draws its shape, seat dots and mini beads.
 - **Settled Green** (#1e8a4c, ink #17703d): attended beads, done.
 - **Danger Red** (#d33a2c web, #d92d2d phone; ink #b42318): failure, destructive actions, load errors.
-- **Money Out** (#e0752d) and **Cash** (#e9b200): the chart's expense series and the cash part of the money bar. The bar's legend (Bankada, Bankaya geçecek, Nakit) gives each part the width of its words and spreads them across the card.
+- **Money Out** (#e0752d) and **Cash** (#e9b200): the chart's expense series and the cash part of the money bar. The bar's legend (web: Banka, phone: Bankada, Bankaya geçecek, Nakit) gives each part the width of its words and spreads them across the card. On the web the whole account has its own full-width card under the tiles, "Bankada kalan": the figure first, then the sum behind it (bank in, card money arrived, bank out, bank salaries).
 - **Now Chip** (#c2416f, white words): the time label on the pink now-line.
 
 ### Neutral

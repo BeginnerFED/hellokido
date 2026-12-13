@@ -12,7 +12,7 @@ import { cx } from '../../ui/cx'
 import { METHODS } from '../money/PaymentFields'
 import { MINUS, methodName, sumOf } from './bits'
 
-export type ShowWhat = 'in' | 'out' | 'bank' | 'expected'
+export type ShowWhat = 'in' | 'out' | 'bank' | 'bankIn' | 'bankOut' | 'expected'
 
 type Props = {
   income: IncomeLine[] | undefined
@@ -123,7 +123,8 @@ export function Overview({ income, expenses, isError, waiting, onRetry, today, o
     way === null
       ? null
       : [
-          { id: 'bank', label: t.finance.balance.inBank, amount: place.bank - way, color: 'bg-sky' },
+          // "Bankada kalan" below is the whole account, earlier card money included; this is only the share's part
+          { id: 'bank', label: t.finance.methodShort.banka, amount: place.bank - way, color: 'bg-sky' },
           { id: 'way', label: t.finance.balance.bank, amount: way, color: 'on-the-way' },
           { id: 'cash', label: t.finance.methodShort.nakit, amount: place.cash, color: 'bg-cash' }
         ]
